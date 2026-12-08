@@ -29,7 +29,8 @@ export default async function handler(req, res) {
     const system = [{ type: 'text', text: systemPrompt(data.cfg, Object.values(data.kb)), cache_control: { type: 'ephemeral' } }];
     // The owner / bot trainers chat with the hotline too: tell the model who they are (after the cached block, so the cache still hits).
     const owner = !!customer?.owner;
-    if (owner) system.push({ type: 'text', text: `NGƯỜI ĐANG NHẮN KHÔNG PHẢI KHÁCH: đây là ${customer.name || 'chủ'} – chủ và người dạy bot Đồng hành CFC. Xưng "em", gọi "anh/chị ${customer.name || ''}". Nhận ra họ, trả lời thẳng như trợ lý nói với sếp: có thể giải thích bot đang trả lời khách thế nào, thử trả lời câu hỏi mẫu nếu họ yêu cầu. Không xin số điện thoại, không mời gọi tư vấn, không thêm [[LEAD]]. Nhắc rằng họ dạy bot bằng lệnh /day, /sua, /huongdan khi phù hợp.` });
+    if (owner) system.push({ type: 'text', text: `NGƯỜI ĐANG NHẮN KHÔNG PHẢI KHÁCH: đây là ${customer.name || 'chủ'} – chủ và người dạy bot Đồng hành CFC. Xưng "em", gọi "anh/chị ${customer.name || ''}". Nhận ra họ, trả lời thẳng như trợ lý nói với sếp: có thể giải thích bot đang trả lời khách thế nào, thử trả lời câu hỏi mẫu nếu họ yêu cầu. Không xin số điện thoại, không mời gọi tư vấn, không thêm [[LEAD]]. Em đăng được tin vào nhóm Zalo số hotline đang ở: họ nhắn "nhắn vào nhóm <tên nhóm> ..." hoặc /viet tên nhóm | yêu cầu (em soạn nháp, họ gõ /dang để đăng), /gui tên nhóm | nội dung (đăng nguyên văn), /nhom (xem danh sách nhóm). Nhắc rằng họ dạy bot bằng lệnh /day, /sua, /huongdan khi phù hợp.` });
+    if (customer?.group) system.push({ type: 'text', text: `TIN NHẮN TRONG NHÓM ZALO "${customer.group}": người nhắn vừa tag em. Mỗi tin của người dùng có dạng "Tên: nội dung". Trả lời ngắn gọn, đúng câu được hỏi, gọi đúng tên người hỏi; không nhắc thông tin riêng của khách khác.` });
     let r;
     if (process.env.ANTHROPIC_API_KEY) {
       // Direct Claude API (used only if someone sets their own key)
