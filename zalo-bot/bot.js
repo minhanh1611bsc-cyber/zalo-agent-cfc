@@ -102,7 +102,8 @@ async function draftFor(g, request, who, uidFrom) {
     messages: [{ role: 'user', content: `Soạn MỘT tin nhắn để đăng vào nhóm Zalo "${g.name}". Yêu cầu: ${request}\nChỉ trả về đúng nội dung tin nhắn sẽ đăng, không lời dẫn, không giải thích, không chữ ký.` }] });
   const text = (r.text || '').trim();
   if (!text) return 'Chưa soạn được, thử lại sau.';
-  DRAFTS.set(uidFrom, { groupId: g.id, name: g.name, text });
+  DRAFTS.set(uidFrom, { groupId: g.id, name: g.name, text, at: Date.now() });
+  const th = T(uidFrom); th.hist.push({ role: 'user', content: request }, { role: 'assistant', content: 'Bản nháp cho nhóm "' + g.name + '":\n' + text }); th.at = Date.now();
   return `Bản nháp cho nhóm "${g.name}":\n\n${text}\n\n— Gõ /dang để đăng, hoặc nhắn yêu cầu khác để soạn lại.`;
 }
 
@@ -254,6 +255,12 @@ async function main() {
         return;
       }
       if (text.startsWith('/') && isAdmin(from)) { await reply(await command(text, name, api, from)); return; }
+      // đang có bản nháp chờ đăng: tin nhắn thường của người dạy bot = yêu cầu chỉnh bản nháp
+      const dr = isAdmin(from) && DRAFTS.get(from);
+      if (dr && Date.now() - dr.at < 15 * 60e3 && !/(nhóm|group)/i.test(text)) {
+        if (/^(thôi|huỷ|hủy|bỏ|không đăng)/i.test(text)) { DRAFTS.delete(from); await reply('Dạ em bỏ bản nháp rồi ạ.'); return; }
+        await reply(await draftFor({ id: dr.groupId, name: dr.name }, `Bản nháp hiện tại:\n${dr.text}\nNgười dạy bot nhận xét/yêu cầu chỉnh: ${text}\nSoạn lại bản mới theo nhận xét.`, name, from)); return;
+      }
       // người dạy bot nhắn tự nhiên "nhắn/đăng vào nhóm X ..." -> soạn nháp cho nhóm đó
       if (isAdmin(from) && /(nhắn|gửi|đăng|viết|post)[^\n]{0,30}(vào|lên|cho|trong)\s+(nhóm|group)/i.test(text)) {
         if (!GROUPS.length) await loadGroups(api);
