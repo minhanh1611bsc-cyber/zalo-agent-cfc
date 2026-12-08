@@ -74,7 +74,7 @@ async function answer(api, threadId) {
   if (Date.now() < t.pauseUntil || cfg().botOn === 'off') return; // nhân viên đang tự trả lời / bot tắt
   try {
     api.sendTypingEvent(threadId, ThreadType.User).catch(() => {});
-    const r = await app('/api/reply', { messages: t.hist.slice(-20), customer: { id: threadId, name: t.name } });
+    const r = await app('/api/reply', { messages: t.hist.slice(-20), customer: { id: threadId, name: t.name, owner: isAdmin(threadId) } });
     if (r.off || !r.text) return;
     t.hist.push({ role: 'assistant', content: r.text });
     await send(api, threadId, r.text);
