@@ -97,7 +97,7 @@ pre{background:var(--blue2);border-radius:10px;padding:14px;max-height:320px;ove
  </nav>
 </aside>
 <div>
- <div class="topbar"><div><b id="tbName">Đồng hành Cfc</b><span class="chip" id="tbOn">0 mục đang dùng</span><span class="chip r" id="tbFix" hidden></span></div><div style="display:flex;gap:10px;align-items:center"><span class="hint" id="clock"></span><button class="sm" id="logout" type="button">Đăng xuất</button></div></div>
+ <div class="topbar"><div><b id="tbName">Đồng hành Cfc</b><span class="chip" id="tbOn">0 mục đang dùng</span><span class="chip r" id="tbFix" hidden></span><span class="chip" id="tbBot"></span></div><div style="display:flex;gap:10px;align-items:center"><span class="hint" id="clock"></span><button class="sm" id="logout" type="button">Đăng xuất</button></div></div>
  <main>
   <div class="banner" id="mode" hidden></div>
   <div class="banner" id="seedBox" hidden><b>Kho đang trống.</b> Nạp bộ kiến thức đã dạy bot (Q&amp;A khóa Quản trị tài chính toàn diện + Q&amp;A dịch vụ, <span id="seedN">120</span> mục)?<div class="acts"><button class="pri" id="seedGo">Nạp bộ kiến thức</button></div><p class="hint" id="seedMsg"></p></div>
@@ -111,6 +111,9 @@ pre{background:var(--blue2);border-radius:10px;padding:14px;max-height:320px;ove
   <section id="v-cfg" hidden>
    <div class="head"><small>CẤU HÌNH</small><h1>Cài đặt bot</h1></div>
    <form class="card" id="cfgF">
+    <div class="sec">Bot trên Zalo hotline</div>
+    <div class="row2"><div><label for="c_botOn">Bot tự trả lời khách</label><select id="c_botOn"><option value="on">Bật</option><option value="off">Tắt – để người trả lời</option></select></div><div><label for="c_pauseH">Nhân viên nhắn tay thì bot im lặng với khách đó (giờ)</label><input id="c_pauseH" type="number" min="0" max="72" step="0.5"></div></div>
+    <p class="hint" id="botStat"></p>
     <div class="sec">Tính cách và cách nói</div>
     <div class="row2"><div><label for="c_botName">Tên của bot</label><input id="c_botName"></div><div><label for="c_selfCall">Bot tự xưng là <small>– ví dụ: em</small></label><input id="c_selfCall"></div></div>
     <label for="c_aliases">Tên gọi khác <small>– cách nhau dấu phẩy</small></label><input id="c_aliases">
@@ -206,7 +209,7 @@ pre{background:var(--blue2);border-radius:10px;padding:14px;max-height:320px;ove
      <div class="bar" style="margin-top:10px"><select id="expPart" aria-label="Phần xuất"><option value="all">Tất cả</option><option value="rule">Chỉ quy tắc</option><option value="kb">Chỉ kiến thức</option></select></div>
      <pre id="pKb"></pre><div class="acts"><button class="sm" id="cpKb">Sao chép</button><button class="sm" data-dl="md">Tải .md</button><button class="sm" data-dl="csv">Tải .csv</button><button class="sm" data-dl="json">Sao lưu toàn bộ .json</button></div></div>
    </div>
-   <div class="card" style="margin-top:18px"><h2>Cách cập nhật bot</h2><ol><li>Sửa và duyệt ở Kiến thức, Quy tắc; xử lý hết mục Cần xử lý.</li><li>Thử ở Chat thử.</li><li>Mở trang quản trị bot: dán các ô Cài đặt, thay nội dung ở mục Kiến thức hoặc tải file .md vào Tài liệu.</li><li>Bấm Khởi động lại bot nếu trang yêu cầu.</li></ol><p class="hint">App này lưu và soạn nội dung; nó không tự đẩy vào bot vì Metasofts chưa có cổng nhận dữ liệu tự động.</p></div>
+   <div class="card" style="margin-top:18px"><h2>Cách cập nhật bot</h2><ol><li>Sửa và duyệt ở Kiến thức, Quy tắc; xử lý hết mục Cần xử lý.</li><li>Thử ở Chat thử.</li><li>Mở trang quản trị bot: dán các ô Cài đặt, thay nội dung ở mục Kiến thức hoặc tải file .md vào Tài liệu.</li><li>Bấm Khởi động lại bot nếu trang yêu cầu.</li></ol><p class="hint">Bot Zalo của app đọc thẳng kiến thức ở đây, sửa xong là bot dùng ngay. Phần xuất này chỉ để sao lưu hoặc dùng cho nền tảng khác.</p></div>
   </section>
  </main>
 </div>
@@ -230,7 +233,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Đã sao chép')}catch(e){toast('Trình duyệt chặn sao chép – bôi đen rồi Ctrl+C')}};
 const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch bản',rule:'Quy tắc'};
 const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
-const DEF={botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ'};
+const DEF={botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2'};
 let KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
 
 /* ---------- storage ---------- */
@@ -321,7 +324,10 @@ let larm=0;$('#lDel').onclick=async()=>{if(Date.now()-larm>3000){larm=Date.now()
 
 /* ---------- config ---------- */
 const CK=Object.keys(DEF);
-function renderCfg(){$('#tbName').textContent=CFG.botName||'Bot';if(document.activeElement&&document.activeElement.closest('#cfgF'))return;CK.forEach(k=>$('#c_'+k).value=CFG[k]||'');$('#cfgMeta').textContent=CFG.updatedAt?'Lưu lần cuối: '+fmt(CFG.updatedAt):''}
+function renderCfg(){$('#tbName').textContent=CFG.botName||'Bot';if(document.activeElement&&document.activeElement.closest('#cfgF'))return;CK.forEach(k=>$('#c_'+k).value=CFG[k]||'');$('#cfgMeta').textContent=CFG.updatedAt?'Lưu lần cuối: '+fmt(CFG.updatedAt):'';botStat()}
+function botStat(){const b=CFG.botBeat,ok=b&&Date.now()-b.at<12*60e3,n=(CFG.adminIds||[]).length;
+ const t=(ok?'🟢 Bot Zalo đang chạy'+(b.name?' ('+b.name+')':''):b?'🔴 Bot Zalo không phản hồi từ '+fmt(b.at):'⚪ Bot Zalo chưa kết nối')+' · '+n+' người được dạy bot qua Zalo';
+ $('#botStat').textContent=t;$('#tbBot').textContent=ok?(CFG.botOn==='off'?'Bot Zalo: tắt':'Bot Zalo: đang chạy'):'Bot Zalo: chưa chạy';$('#tbBot').className='chip'+(ok&&CFG.botOn!=='off'?'':' r')}
 $('#cfgF').addEventListener('submit',async e=>{e.preventDefault();const c={...CFG};CK.forEach(k=>c[k]=$('#c_'+k).value.trim());try{await putCfg(c);document.activeElement.blur();toast('Đã lưu cài đặt')}catch(er){fail(er)}});
 
 /* ---------- export ---------- */
@@ -347,11 +353,10 @@ $('#reset').onclick=()=>{hist=[];renderChat()};$('#sendF').addEventListener('sub
 async function ask(){const q=$('#msg').value.trim();if(!q||busy)return;
  if(!live){$('#testNote').textContent='Cần đăng nhập để chat thử.';return}
  busy=true;$('#msg').value='';hist.push({role:'user',content:q});const bot={role:'assistant',content:'…'};hist.push(bot);renderChat();
- const c=CFG,sys=`Bạn là ${c.botName}, tự xưng "${c.selfCall}". Tên gọi khác: ${c.aliases}.\nVai trò: ${c.role}\nTính cách: ${c.tone}\nLời chào: ${c.greet}\n\n${kbText('all').slice(0,150000)}\n\nYÊU CẦU KỸ THUẬT (chỉ cho bản chat thử): Bạn đang nhắn tin Zalo với khách. Trả lời bằng tiếng Việt, văn bản thuần, không markdown. Tuân thủ quy tắc theo thứ tự ưu tiên. Nếu kiến thức không có thông tin để trả lời câu hỏi chính của khách, thêm dòng cuối đúng là [[THIEU]].`;
- const msgs=[{role:'user',content:hist[0].content}];for(let i=1;i<hist.length-1;i++)msgs.push({role:hist[i].role,content:hist[i].content});
- try{const r=await api('/api/chat',{system:sys,messages:msgs});
-  bot.miss=r.text.includes('[[THIEU]]');bot.content=r.text.replace('[[THIEU]]','').trim();renderChat();
-  if(bot.miss){await put('gaps',{id:uid(),q,src:'Chat thử',at:Date.now()}).catch(fail);$('#testNote').textContent='Câu viền đỏ đã được thêm vào Cần xử lý.'}}
+ const msgs=[];for(let i=0;i<hist.length-1;i++)msgs.push({role:hist[i].role,content:hist[i].content});
+ try{const r=await api('/api/reply',{messages:msgs,test:true});
+  bot.miss=!!r.miss;bot.content=r.text||'(không có trả lời)';renderChat();
+  if(bot.miss){$('#testNote').textContent='Câu viền đỏ đã được thêm vào Cần xử lý.';refresh()}}
  catch(er){bot.content=er.status===501?'(Chưa bật chat thử: cần đặt ANTHROPIC_API_KEY trên Vercel)':er.status===429?'(Đang quá tải, thử lại sau ít phút)':'(Lỗi: '+(er&&er.message||'không gọi được')+')';renderChat()}busy=false}
 
 /* ---------- overview ---------- */
