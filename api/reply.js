@@ -30,14 +30,13 @@ export default async function handler(req, res) {
     let r;
     if (process.env.ANTHROPIC_API_KEY) {
       // Direct Claude API (used only if someone sets their own key)
-      r = await new Anthropic().beta.messages.create({
-        model: 'claude-opus-5-5', max_tokens: 4000, output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', system, messages: msgs,
+      r = await new Anthropic().messages.create({
+        model: 'claude-sonnet-5-5', max_tokens: 4000, output_config: { effort: 'low' }, system, messages: msgs,
       });
     } else {
       // Vercel AI Gateway, authenticated by this project's OIDC token: no API key to manage
       const client = new Anthropic({ apiKey: await getVercelOidcToken(), baseURL: 'https://ai-gateway.vercel.sh' });
-      r = await client.messages.create({ model: 'anthropic/claude-opus-5.5', max_tokens: 4000, output_config: { effort: 'low' }, system, messages: msgs });
+      r = await client.messages.create({ model: 'anthropic/claude-sonnet-5.5', max_tokens: 4000, output_config: { effort: 'low' }, system, messages: msgs });
     }
     if (r.stop_reason === 'refusal') return res.json({ text: data.cfg.fallback || '', miss: true });
     const out = parseReply(r.content.filter(b => b.type === 'text').map(b => b.text).join(''));
