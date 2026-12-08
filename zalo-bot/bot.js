@@ -163,7 +163,10 @@ async function main() {
       }
       if (!text) return;                                                // ảnh, sticker… để người xem
       if (/^\/dangky\b/i.test(text)) {
-        if (text.split(/\s+/)[1] === KEY) { DATA = await app('/api/data', { op: 'admin', uid: from }); await reply('Đã đăng ký bạn là người dạy bot. Gõ /huongdan để xem lệnh.'); log('Thêm người dạy bot:', name, from); }
+        const code = text.split(/\s+/)[1];
+        if (isAdmin(from)) await reply('Bạn đã là người dạy bot. Gõ /huongdan để xem lệnh.');
+        else if (code === KEY) { DATA = await app('/api/data', { op: 'admin', uid: from }); await reply('Đã đăng ký bạn là người dạy bot. Gõ /huongdan để xem lệnh.'); log('Thêm người dạy bot:', name, from); }
+        else if (!code) { await reply('Đã gửi yêu cầu làm người dạy bot. Chờ quản trị viên duyệt rồi gõ /huongdan.'); log('YÊU CẦU DẠY BOT:', name, 'uid=' + from); fs.appendFileSync('admin-requests.txt', `${new Date().toISOString()}\t${from}\t${name}\n`); }
         else await reply('Mã không đúng.');
         return;
       }
