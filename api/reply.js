@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { getVercelOidcToken } from '@vercel/oidc';
 import { authed, load, update } from './_lib.js';
 import { systemPrompt, parseReply } from './_prompt.js';
 
@@ -10,7 +11,6 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!authed(req, res)) return;
   if (req.method !== 'POST') return res.status(405).end();
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(501).json({ error: 'Chưa đặt ANTHROPIC_API_KEY trên Vercel' });
   const { messages, test, customer } = req.body || {};
   if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: 'Thiếu tin nhắn' });
   try {
@@ -25,16 +25,20 @@ export default async function handler(req, res) {
     }
     while (msgs.length && msgs[0].role !== 'user') msgs.shift();
     if (!msgs.length) return res.status(400).json({ error: 'Thiếu tin nhắn của khách' });
-    const client = new Anthropic();
-    const r = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 4000,
-      output_config: { effort: 'low' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: systemPrompt(data.cfg, Object.values(data.kb)),
-      messages: msgs,
-    });
+    // Cached system prompt: the knowledge text is identical across customers, so repeat calls read it from cache.
+    const system = [{ type: 'text', text: systemPrompt(data.cfg, Object.values(data.kb)), cache_control: { type: 'ephemeral' } }];
+    let r;
+    if (process.env.ANTHROPIC_API_KEY) {
+      // Direct Claude API (used only if someone sets their own key)
+      r = await new Anthropic().beta.messages.create({
+        model: 'claude-opus-5-5', max_tokens: 4000, output_config: { effort: 'low' },
+        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', system, messages: msgs,
+      });
+    } else {
+      // Vercel AI Gateway, authenticated by this project's OIDC token: no API key to manage
+      const client = new Anthropic({ apiKey: await getVercelOidcToken(), baseURL: 'https://ai-gateway.vercel.sh' });
+      r = await client.messages.create({ model: 'anthropic/claude-opus-5.5', max_tokens: 4000, output_config: { effort: 'low' }, system, messages: msgs });
+    }
     if (r.stop_reason === 'refusal') return res.json({ text: data.cfg.fallback || '', miss: true });
     const out = parseReply(r.content.filter(b => b.type === 'text').map(b => b.text).join(''));
     const lastQ = msgs[msgs.length - 1].content;
@@ -52,7 +56,7 @@ export default async function handler(req, res) {
     res.json(out);
   } catch (e) {
     console.error(e);
-    const code = e instanceof Anthropic.RateLimitError ? 429 : e instanceof Anthropic.AuthenticationError ? 502 : (e.status || 500);
+    const code = e instanceof Anthropic.RateLimitError ? 429 : e instanceof Anthropic.AuthenticationError ? 502 : e?.status === 402 ? 402 : (e.status || 500);
     res.status(code).json({ error: e.message || 'Lỗi gọi Claude' });
   }
 }
