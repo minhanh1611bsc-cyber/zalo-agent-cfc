@@ -1,0 +1,9 @@
+{
+  "name": "cfc-zalo-agent",
+  "private": true,
+  "type": "module",
+  "description": "Zalo AI CFC Vietnam: web quản trị, kho kiến thức, bot Zalo, đăng bài theo lịch, hoạt náo nhóm",
+  "scripts": { "start": "node server.js", "test": "node test/run.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.18.0", "zca-js": "^2.4.0" }
+}
