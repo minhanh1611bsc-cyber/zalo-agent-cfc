@@ -15,6 +15,20 @@ const isAdmin = id => (D().cfg.adminIds || []).includes(String(id));
 const groupList = () => Object.values(D().groups).filter(g => !g.missing).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 const groupName = id => D().groups[id]?.name || '';
 
+// Tin có link được Zalo gửi dạng thẻ xem trước (content là object): lấy chữ từ title/href thay vì bỏ qua.
+function contentText(d) {
+  const c = d?.content;
+  if (typeof c === 'string') return c;
+  if (c && typeof c === 'object') {
+    const parts = [c.title, c.description].filter(x => typeof x === 'string' && x.trim());
+    let t = parts[0] || '';
+    if (typeof c.href === 'string' && c.href && !t.includes(c.href)) t += (t ? '\n' : '') + c.href;
+    if (!t) log('Tin dạng', d.msgType || '?', 'không đọc được, các trường:', Object.keys(c).join(','));
+    return t;
+  }
+  return '';
+}
+
 async function send(threadId, text, type = ThreadType.User, quote) {
   const t = T(threadId); t.sent.push(text.trim()); if (t.sent.length > 10) t.sent.shift();
   await sendText(threadId, text, type, { quote });
@@ -116,7 +130,7 @@ async function answer(threadId) {
 async function onGroup(msg) {
   const ownId = Z.ownId, gid = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const ms = msg.data.mentions || [], tagged = ms.some(m => String(m.uid) === ownId);
-  let text = typeof msg.data.content === 'string' ? msg.data.content : '';
+  let text = contentText(msg.data);
   if (!msg.isSelf && text) { remember(gid, name || 'Ai đó', from, text); }
   if (msg.isSelf) return;
   if (D().groups[gid] && D().groups[gid].name !== msg.data.groupName && msg.data.groupName) { /* tên nhóm đổi: sẽ cập nhật khi đồng bộ */ }
@@ -142,7 +156,7 @@ async function onGroup(msg) {
 export async function onMessage(msg) {
   if (Number(msg.data.ts) < started - 5000) return;
   if (msg.type === ThreadType.Group) return onGroup(msg);
-  const text = typeof msg.data.content === 'string' ? msg.data.content.trim() : '';
+  const text = contentText(msg.data).trim();
   const threadId = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const reply = t => send(threadId, t);
   if (msg.isSelf) {
