@@ -1,0 +1,111 @@
+import { D, cfg, save, event, replaceAll, EMPTY } from './store.js';
+import { Z, loginQR, cancelQr, logout, syncGroups, online, hasSession, connect, fillMemberNames } from './zalo.js';
+import { aiReply, genPost, genVibe } from './ai.js';
+import { saveImage, readImage, deleteImage } from './images.js';
+import { uid } from './util.js';
+
+const COLS = ['kb', 'gaps', 'leads', 'bdays'];
+const bad = (m, status = 400) => Object.assign(new Error(m), { status });
+const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], kind: ['khach', 'noibo'] };
+
+function view() {
+  const d = D();
+  const groups = Object.values(d.groups).map(({ memberIds, ...g }) => g);
+  const posts = Object.values(d.posts).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 400);
+  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
+}
+const statusInfo = () => {
+  const d = D(), gs = Object.values(d.groups).filter(g => !g.missing);
+  return { zalo: { status: Z.status, me: Z.me, qr: Z.qr, scanned: Z.scanned, error: Z.error, since: Z.since, hasSession: hasSession() },
+    groups: { total: gs.length, post: gs.filter(g => g.allowPost === 'on').length, vibe: gs.filter(g => g.vibe === 'on').length, noReply: gs.filter(g => g.replyTag === 'off').length, syncedAt: d.state.groupsAt || 0 },
+    queue: Object.values(d.posts).filter(p => p.status === 'scheduled' || p.status === 'sending').length,
+    botOn: cfg().botOn !== 'off', now: Date.now(), uptime: Math.round(process.uptime()) };
+};
+
+export const routes = {
+  'GET /api/data': () => view(),
+  'GET /api/status': () => statusInfo(),
+  'GET /api/events': () => Object.values(D().events).sort((a, b) => b.at - a.at).slice(0, 200),
+  'GET /api/export': () => { const { events, state, ...rest } = D(); return rest; },
+
+  'POST /api/data': ({ body: b }) => {
+    const d = D();
+    switch (b.op) {
+      case 'put': { if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); d[b.col][b.item.id] = b.item; break; }
+      case 'bulk': { if (!COLS.includes(b.col) || !Array.isArray(b.items)) throw bad('Dữ liệu không hợp lệ'); for (const it of b.items) if (it?.id) d[b.col][it.id] = it; break; }
+      case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); delete d[b.col][b.id]; break; }
+      case 'cfg': { d.cfg = { ...(b.cfg || {}), adminIds: d.cfg.adminIds || [] }; break; }
+      case 'admin': { const u = String(b.uid || '').trim(); if (!/^\d{5,25}$/.test(u)) throw bad('uid không hợp lệ'); const s = new Set(d.cfg.adminIds || []); b.remove ? s.delete(u) : s.add(u); d.cfg.adminIds = [...s]; delete (d.state.adminReq ||= {})[u]; break; }
+      case 'adminDismiss': { delete (d.state.adminReq ||= {})[String(b.uid)]; break; }
+      case 'group': {
+        const g = d.groups[b.id]; if (!g) throw bad('Không thấy nhóm', 404);
+        for (const [k, v] of Object.entries(b.patch || {})) { if (GFIELDS[k]?.includes(v)) g[k] = v; else if (k === 'note') g.note = String(v).slice(0, 200); }
+        break;
+      }
+      case 'groupBulk': {
+        const ids = Array.isArray(b.ids) ? b.ids : []; const patch = {};
+        for (const [k, v] of Object.entries(b.patch || {})) if (GFIELDS[k]?.includes(v)) patch[k] = v;
+        for (const id of ids) if (d.groups[id]) Object.assign(d.groups[id], patch);
+        break;
+      }
+      case 'import': { // nhập dữ liệu từ bản xuất của app cũ hoặc bản sao lưu
+        const s = b.data || {}; const keep = { ...d };
+        for (const c of ['kb', 'gaps', 'leads']) { const src = Array.isArray(s[c]) ? s[c] : Object.values(s[c] || {}); for (const it of src) if (it?.id) keep[c][it.id] = it; }
+        if (s.cfg) keep.cfg = { ...s.cfg, adminIds: d.cfg.adminIds?.length ? d.cfg.adminIds : (s.cfg.adminIds || []) };
+        replaceAll(keep); return view();
+      }
+      default: throw bad('Thao tác không hợp lệ');
+    }
+    save(); return view();
+  },
+
+  // ---- bài đăng ----
+  'POST /api/post': ({ body: b }) => {
+    const d = D(), now = Date.now();
+    if (b.op === 'delete') { const p = d.posts[b.id]; if (p) { if (p.status === 'sending') throw bad('Bài đang được gửi, chờ xong rồi xóa'); delete d.posts[b.id]; } save(); return view(); }
+    if (b.op === 'cancel') { const p = d.posts[b.id]; if (p && (p.status === 'scheduled' || p.status === 'sending')) { p.status = 'draft'; save(); } return view(); }
+    if (b.op === 'retry') { const p = d.posts[b.id]; if (!p) throw bad('Không thấy bài', 404); for (const t of p.targets) if (t.status === 'error') { t.status = 'pending'; t.error = ''; } p.status = 'scheduled'; p.when = now; save(); return view(); }
+    if (b.op === 'copy') { const p = d.posts[b.id]; if (!p) throw bad('Không thấy bài', 404); const id = 'p' + uid(); d.posts[id] = { ...p, id, title: p.title + ' (bản sao)', status: 'draft', targets: [], gids: p.gids || p.targets.map(t => t.gid), createdAt: now, when: 0, doneAt: 0 }; save(); return view(); }
+    if (b.op !== 'save') throw bad('Thao tác không hợp lệ');
+    const text = String(b.text || '').trim().slice(0, 6000), images = (b.images || []).slice(0, 9).map(x => ({ id: String(x.id), w: +x.w || 0, h: +x.h || 0 }));
+    if (!text && !images.length) throw bad('Bài cần có chữ hoặc ảnh');
+    const gids = [...new Set((b.gids || []).map(String))].filter(g => d.groups[g]);
+    const old = b.id && d.posts[b.id];
+    if (old && (old.status === 'sending' || old.status === 'done')) throw bad('Bài này đã gửi, hãy dùng "Nhân bản" để đăng lại');
+    const id = old?.id || 'p' + uid(), schedule = b.action === 'schedule';
+    if (schedule && !gids.length) throw bad('Chọn ít nhất một nhóm để đăng');
+    const targets = gids.map(g => (old?.targets || []).find(t => t.gid === g && t.status === 'sent') || { gid: g, name: d.groups[g].name, status: 'pending' });
+    d.posts[id] = { id, title: String(b.title || '').trim().slice(0, 120) || text.slice(0, 40) || 'Bài đăng', text, images, gids, targets,
+      when: schedule ? Math.max(+b.when || now, schedule && !b.when ? now : 0) : 0, status: schedule ? 'scheduled' : 'draft', createdAt: old?.createdAt || now, updatedAt: now };
+    if (schedule) event('post', `Lên lịch "${d.posts[id].title}" cho ${gids.length} nhóm`);
+    save(); return view();
+  },
+  'POST /api/gen': async ({ body: b }) => {
+    if (b.kind === 'post') return { text: await genPost(b.brief || '') };
+    if (b.kind === 'vibe') { const people = [{ name: 'Lan', uid: '' }]; return genVibe(String(b.sub), { group: 'FCER Relax', people, message: b.message || '' }); }
+    throw bad('Loại không hợp lệ');
+  },
+  'POST /api/upload': ({ body: b }) => ({ id: saveImage(b.data) }),
+  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).includes(b.id)); if (!used) deleteImage(b.id); return {}; },
+  'GET /api/img': ({ url }) => { const buf = readImage(url.searchParams.get('id')); if (!buf) throw bad('Không thấy ảnh', 404); return { raw: buf, type: 'image/jpeg' }; },
+
+  // ---- trả lời thử ----
+  'POST /api/reply': async ({ body: b }) => {
+    if (!Array.isArray(b.messages) || !b.messages.length) throw bad('Thiếu tin nhắn');
+    return aiReply({ messages: b.messages, test: true, customer: b.customer || null });
+  },
+
+  // ---- Zalo ----
+  'POST /api/zalo': async ({ body: b }) => {
+    switch (b.action) {
+      case 'login': if (Z.status !== 'online') loginQR(); return statusInfo();
+      case 'cancel': cancelQr(); return statusInfo();
+      case 'logout': logout(); return statusInfo();
+      case 'reconnect': if (hasSession()) connect(); return statusInfo();
+      case 'sync': { if (!online()) throw bad('Zalo chưa đăng nhập'); const r = await syncGroups(); return { ...statusInfo(), result: r, ...view() }; }
+      case 'names': { if (!online()) throw bad('Zalo chưa đăng nhập'); const gs = Object.values(D().groups).filter(g => g.vibe === 'on'); for (const g of gs) await fillMemberNames(g.id); return { ok: true, members: Object.values(D().members).filter(m => gs.some(g => g.id === m.gid)).map(m => ({ gid: m.gid, uid: m.uid, name: m.name })) }; }
+      default: throw bad('Thao tác không hợp lệ');
+    }
+  },
+  'GET /api/members': ({ url }) => Object.values(D().members).filter(m => m.gid === url.searchParams.get('gid') && m.name).sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+};

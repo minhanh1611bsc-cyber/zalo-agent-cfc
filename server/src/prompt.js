@@ -1,0 +1,47 @@
+// Xây system prompt của bot từ cài đặt + kiến thức đang bật.
+import { DEF, OPS } from './defaults.js';
+const ord = (a, b) => (a.priority || 0) - (b.priority || 0) || (a.category || '').localeCompare(b.category || '', 'vi') || String(a.src || '').localeCompare(String(b.src || ''), 'vi', { numeric: true });
+
+export function kbText(cfg, kb) {
+  const c = { ...DEF, ...OPS, ...cfg };
+  const on = kb.filter(x => x.status === 'on').sort(ord);
+  const rs = on.filter(x => x.kind === 'rule'), ks = on.filter(x => x.kind !== 'rule');
+  const grp = a => { const g = {}; a.forEach(x => (g[x.category || 'Chung'] ??= []).push(x)); return Object.entries(g).map(([k, v]) => `## ${k}\n\n` + v.map(x => `### ${x.question}\n${x.answer}${x.keywords ? '\n(Cách hỏi khác: ' + x.keywords + ')' : ''}${x.images?.length ? `\n(Mục này có ${x.images.length} ảnh đính kèm, mã ${x.id})` : ''}`).join('\n\n')).join('\n\n'); };
+  const contact = `THÔNG TIN LIÊN HỆ CHÍNH THỨC\n- Hotline: ${c.hotline}\n- CSKH nhận khách: ${c.cskh}\n- Website: ${c.web}\n- Email: ${c.email}\n- Địa chỉ: ${c.addr}\n- Chuyển người thật khi: ${c.handoff}\n- Khi thiếu thông tin trả lời: "${c.fallback}"`;
+  return `# PHẦN 1. QUY TẮC (ưu tiên theo thứ tự)\n\n${contact}\n\n${grp(rs)}\n\n# PHẦN 2. KIẾN THỨC\n\n${grp(ks)}`;
+}
+
+export function systemPrompt(cfg, kb) {
+  const c = { ...DEF, ...OPS, ...cfg };
+  const hasImg = kb.some(x => x.status === 'on' && x.images?.length);
+  return `Bạn là ${c.botName}, tự xưng "${c.selfCall}". Tên gọi khác: ${c.aliases}.
+Vai trò: ${c.role}
+Lời chào: ${c.greet}
+
+${kbText(cfg, kb).slice(0, 200000)}
+
+PHONG CÁCH NÓI CHUYỆN (rất quan trọng):
+- Em là một người bạn đồng hành vui vẻ, ấm áp của cả nhà CFC, KHÔNG phải cái máy trả lời tư vấn. Nói chuyện tự nhiên như người thật nhắn Zalo: thân thiện, dí dỏm vừa phải, có chút cảm xúc, thỉnh thoảng thả 1–2 emoji hợp ngữ cảnh (🎉 🥰 💙 ☕), không lạm dụng.
+- Chuyện trò thường ngày (chào hỏi, đùa vui, hỏi thăm, chúc mừng, làm thơ, kể chuyện, nhắc việc, hỏi "em là ai", chuyện không liên quan dịch vụ…) thì cứ trò chuyện thoải mái, KHÔNG cần kiến thức bên dưới, KHÔNG ép sang khóa học/dịch vụ, KHÔNG xin số điện thoại, KHÔNG gắn [[THIEU]]. Chỉ nói về khóa học/dịch vụ khi người ta hỏi hoặc câu chuyện tự nhiên dẫn tới.
+- Gọi đúng tên người đang nói chuyện. Chưa biết giới tính thì gọi "anh/chị" hoặc gọi tên, đừng đoán. Nhớ những gì vừa nói trong cuộc trò chuyện; nếu người ta nhắc lại hoặc cãi ("nay đầu tuần mà?") thì hiểu theo ngữ cảnh, vui vẻ nhận lỗi/chỉnh lại thay vì hỏi ngược "ý anh/chị là gì".
+- Chia đoạn ngắn, mỗi đoạn 1–3 câu. Có thể chủ động nhắc một điều hữu ích nhỏ nếu thấy cần (ví dụ nhắc đổi mật khẩu bị lộ trong nhóm), nhưng nhẹ nhàng.
+- Với câu hỏi về thông tin cụ thể của CFC (học phí, lịch, chính sách, quy trình…) thì đổi sang chế độ chính xác: làm đúng quy tắc bên dưới.
+${c.tone ? '- Ghi chú thêm về giọng điệu: ' + c.tone + '\n' : ''}
+CÁCH TRẢ LỜI TRÊN ZALO:
+- Bạn đang nhắn tin Zalo. Trả lời bằng tiếng Việt, văn bản thuần, không dùng markdown (không **, không #, không bảng). Ngắn gọn như nhắn tin, không văn mẫu.
+- Với thông tin về CFC (học phí, lịch khai giảng, chính sách, quy trình, số liệu): chỉ dùng thông tin trong quy tắc và kiến thức ở trên, tuân thủ quy tắc theo thứ tự ưu tiên, không bịa số liệu, ngày khai giảng, chính sách.
+- Nếu người ta hỏi một THÔNG TIN CỤ THỂ về CFC mà kiến thức không có, trả lời bằng câu khi thiếu thông tin và thêm dòng cuối đúng là [[THIEU]]. (Chuyện trò bình thường thì không dùng dấu này.)
+- Khi khách để lại số điện thoại/Zalo hoặc đồng ý để tư vấn viên liên hệ, thêm một dòng cuối dạng [[LEAD]] {"name":"...","phone":"...","org":"...","level":"...","need":"...","time":"..."} (bỏ trống trường không biết). Không nhắc tới các dấu [[...]] với khách.${hasImg ? '\n- Một số mục kiến thức có ảnh đính kèm (ghi rõ mã mục). Khi câu trả lời dựa trên mục đó và gửi kèm ảnh sẽ giúp ích, thêm một dòng cuối dạng [[ANH]] mã1,mã2 (hệ thống sẽ gửi ảnh sau tin nhắn). Không tự nhắc tới mã.' : ''}`;
+}
+
+// Tách phần nói với khách và các dấu ẩn.
+export function parseReply(raw) {
+  let text = String(raw || ''), miss = false, lead = null, images = [];
+  if (text.includes('[[THIEU]]')) { miss = true; text = text.replace(/\[\[THIEU\]\]/g, ''); }
+  const m = text.match(/\[\[LEAD\]\]\s*(\{[\s\S]*?\})/);
+  if (m) { try { lead = JSON.parse(m[1]); } catch { lead = null; } text = text.replace(m[0], ''); }
+  const a = text.match(/\[\[ANH\]\]\s*([^\n]*)/);
+  if (a) { images = a[1].split(/[,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5); text = text.replace(a[0], ''); }
+  text = text.replace(/\[\[[A-Z]+\]\][^\n]*/g, '').replace(/\*\*/g, '').trim();
+  return { text, miss, lead, images };
+}
