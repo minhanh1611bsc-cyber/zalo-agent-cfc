@@ -1,7 +1,7 @@
 // Xử lý tin nhắn Zalo: khách nhắn riêng, người dạy bot (lệnh /...), nhóm khi được tag.
 import { D, cfg, save, event } from './store.js';
 import { Z, ThreadType, sendText, sendPost, online, syncGroups } from './zalo.js';
-import { aiReply } from './ai.js';
+import { aiReply, adminRoute } from './ai.js';
 import { loadImages } from './images.js';
 import { onGroupMessage, remember } from './vibe.js';
 import { log, norm, uid } from './util.js';
@@ -171,10 +171,27 @@ export async function onMessage(msg) {
     if (/^(thôi|huỷ|hủy|bỏ|không đăng)/i.test(text)) { DRAFTS.delete(from); await reply('Dạ em bỏ bản nháp rồi ạ.'); return; }
     await reply(await draftFor({ id: dr.groupId, name: dr.name }, `Bản nháp hiện tại:\n${dr.text}\nNgười dạy bot nhận xét/yêu cầu chỉnh: ${text}\nSoạn lại bản mới theo nhận xét.`, name, from)); return;
   }
-  if (isAdmin(from) && /(nhắn|gửi|đăng|viết|post)[^\n]{0,30}(vào|lên|cho|trong)\s+(nhóm|group)/i.test(text)) {
-    const g = groupInText(text);
-    if (g) { await reply(await draftFor(g, text, name, from)); return; }
-    await reply('Em chưa thấy nhóm đó trong các nhóm số hotline đang ở. Gõ /nhom để xem tên nhóm, rồi dùng /viet tên nhóm | yêu cầu.'); return;
+  if (isAdmin(from)) {
+    const th = T(threadId); th.name = name; th.at = Date.now();
+    const route = await adminRoute(text, groupList().map(g => g.name), th.hist);
+    if (route.action === 'post') {
+      const gs = (route.groups || []).map(n => findGroups(n)[0] || groupList().find(g => norm(g.name) === norm(n))).filter(Boolean);
+      const body = String(route.text || '').trim();
+      if (!gs.length || !body) { const ask = route.ask || 'Em chưa rõ nhóm nào hoặc nội dung gì. Anh/chị nói rõ tên nhóm giúp em, hoặc gõ /nhom để xem danh sách.'; th.hist.push({ role: 'user', content: text }, { role: 'assistant', content: ask }); await reply(ask); return; }
+      if (gs.length > 10) { await reply('Nhiều quá (' + gs.length + ' nhóm). Đăng hàng loạt hãy dùng mục Bài đăng trên trang quản trị để có nhịp gửi an toàn ạ.'); return; }
+      const done = [];
+      for (const g of gs) { await send(g.id, body, ThreadType.Group); done.push(g.name); event('post', `${name} nhờ gửi vào ${g.name} qua Zalo`, g.id); if (gs.length > 1) await new Promise(r => setTimeout(r, 4000 + Math.random() * 4000)); }
+      const msg = `Đã gửi vào ${done.map(n => '"' + n + '"').join(', ')}:\n\n${body}`;
+      th.hist.push({ role: 'user', content: text }, { role: 'assistant', content: msg });
+      await reply(msg); return;
+    }
+    if (route.action === 'teach' && route.answer) {
+      const id = 'z' + uid(), q = String(route.question || short(route.answer)).slice(0, 200);
+      putKb({ id, kind: route.kind === 'rule' ? 'rule' : 'faq', category: route.kind === 'rule' ? 'Quy tắc dạy qua Zalo' : 'Dạy qua Zalo', question: q, answer: String(route.answer), keywords: '', status: 'on', priority: 0, src: 'Zalo – ' + name, createdAt: Date.now() });
+      const msg = `Đã ghi nhớ và dùng ngay (mã ${id}):\n"${q}" → ${route.answer}\n\nSai chỗ nào anh/chị nhắn "/sua ${id} | nội dung đúng" nhé.`;
+      th.hist.push({ role: 'user', content: text }, { role: 'assistant', content: msg });
+      await reply(msg); return;
+    }
   }
   const t = T(threadId); t.name = name; t.at = Date.now(); t.pending.push(text);
   clearTimeout(t.timer); t.timer = setTimeout(() => answer(threadId), DEBOUNCE_MS);

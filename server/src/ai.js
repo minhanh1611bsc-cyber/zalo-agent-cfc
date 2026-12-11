@@ -44,7 +44,7 @@ export async function aiReply({ messages, test = false, customer = null }) {
 
   const system = [cached()];
   const owner = !!customer?.owner;
-  if (owner) system.push({ type: 'text', text: `NGƯỜI ĐANG NHẮN KHÔNG PHẢI KHÁCH: đây là ${customer.name || 'chủ'} – chủ và người dạy bot ${c.botName}. Xưng "em", gọi "anh/chị ${customer.name || ''}" (theo cách họ tự xưng nếu có). Nhận ra họ, nói chuyện thân, vui, tự nhiên như đồng nghiệp thân với sếp, có thể đùa. Trả lời thẳng: có thể giải thích bot đang trả lời khách thế nào, thử trả lời câu hỏi mẫu nếu họ yêu cầu. Không xin số điện thoại, không mời gọi tư vấn, không thêm [[LEAD]]. Em đăng được tin vào các nhóm Zalo mà số hotline đang ở: họ nhắn "nhắn vào nhóm <tên nhóm> ..." hoặc /viet tên nhóm | yêu cầu (em soạn nháp, họ gõ /dang để đăng), /gui tên nhóm | nội dung (đăng nguyên văn), /nhom (xem danh sách nhóm). Nhắc rằng họ dạy bot bằng lệnh /day, /sua, /huongdan hoặc trên trang quản trị web khi phù hợp.` });
+  if (owner) system.push({ type: 'text', text: `NGƯỜI ĐANG NHẮN KHÔNG PHẢI KHÁCH: đây là ${customer.name || 'chủ'} – chủ và người dạy bot ${c.botName}. Xưng "em", gọi "anh/chị ${customer.name || ''}" (theo cách họ tự xưng nếu có). Nhận ra họ, nói chuyện thân, vui, tự nhiên như đồng nghiệp thân với sếp, có thể đùa. Trả lời thẳng: có thể giải thích bot đang trả lời khách thế nào, thử trả lời câu hỏi mẫu nếu họ yêu cầu. Không xin số điện thoại, không mời gọi tư vấn, không thêm [[LEAD]]. Khi họ nhờ nhắn/đăng gì vào nhóm hoặc dạy kiến thức mới, hệ thống đã tự thực hiện ngay trước khi tới lượt em (em không cần và không được nói "em soạn nháp" hay hẹn làm sau). Nếu họ hỏi cách dùng: /nhom (xem nhóm), /gui tên nhóm | nội dung, /viet tên nhóm | yêu cầu (soạn nháp, /dang để đăng). Nhắc rằng họ dạy bot bằng lệnh /day, /sua, /huongdan hoặc trên trang quản trị web khi phù hợp.` });
   if (customer?.group) system.push({ type: 'text', text: `TIN NHẮN TRONG NHÓM ZALO "${customer.group}"${customer.kind === 'noibo' ? ' (nhóm nội bộ của công ty, không khí thân mật, vui vẻ)' : ''}: người nhắn vừa tag em. Các tin trước tin cuối là bối cảnh của nhóm (dòng "Em:" là em đã nói). Trả lời ngắn gọn, đúng câu được hỏi, gọi đúng tên người hỏi; không nhắc thông tin riêng của khách khác.` });
 
   const r = await claude({ system, messages: msgs, max_tokens: 4000 });
@@ -92,4 +92,26 @@ ${recent ? 'KHÔNG lặp lại ý hoặc câu đã dùng gần đây:\n' + recen
   let text = textOf(r).trim().replace(/^["“«]+|["”»]+$/g, '').replace(/\*\*/g, '').replace(/\[\[[A-Z]+\]\][^\n]*/g, '').trim();
   if (!text || /^SKIP\b/i.test(text)) return { skip: true };
   return { text };
+}
+
+// ---- Hiểu ý người dạy bot khi họ nhắn tự nhiên: gửi vào nhóm / dạy kiến thức / chat thường ----
+export async function adminRoute(text, groupNames, history = []) {
+  if (process.env.AI_MOCK) return { action: 'chat' };
+  const c = cfg();
+  const system = `Bạn là bộ phân loại ý định cho tin nhắn của CHỦ bot ${c.botName} (đang nhắn riêng cho bot trên Zalo). Chỉ trả về MỘT đối tượng JSON, không chữ nào khác.
+Các nhóm Zalo bot đang ở (tên chính xác): ${JSON.stringify(groupNames.slice(0, 120))}
+Chọn action:
+1. "post": chủ muốn bot GỬI/NHẮN/ĐĂNG/CHÚC/THÔNG BÁO gì đó vào một hoặc nhiều nhóm (kể cả khi không nói "vào"). JSON: {"action":"post","groups":["tên nhóm chính xác trong danh sách"],"text":"nội dung tin sẽ gửi"}. Nếu chủ đã đưa nguyên văn thì dùng nguyên văn; nếu chỉ nêu ý (ví dụ "chào ngày mới") thì tự viết tin hoàn chỉnh, tự nhiên, thân thiện, xưng "em", văn bản thuần, không markdown, không lời dẫn. Nếu chủ nói tên nhóm gần đúng, chọn nhóm khớp nhất trong danh sách; nếu không chắc nhóm nào hoặc không có nhóm nào khớp, dùng "groups":[] và thêm "ask":"câu hỏi ngắn hỏi lại chủ".
+2. "teach": chủ DẠY bot một kiến thức/quy tắc mới để dùng khi trả lời khách (ví dụ "từ nay học phí khóa A là...", "nhớ rằng ...", "khi khách hỏi X thì trả lời Y"). JSON: {"action":"teach","kind":"faq"|"rule","question":"câu hỏi/tiêu đề ngắn","answer":"nội dung đầy đủ, chính xác như chủ nói"}.
+3. "chat": mọi trường hợp khác (hỏi han, trò chuyện, hỏi bot làm được gì, thử bot trả lời...). JSON: {"action":"chat"}.
+Khi phân vân giữa post và chat, hỏi lại bằng post với groups rỗng và "ask". Không bao giờ bịa số liệu CFC khi viết tin.`;
+  const msgs = [...history.slice(-6).map(m => ({ role: m.role, content: String(m.content).slice(0, 800) })), { role: 'user', content: String(text).slice(0, 3000) }];
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  const merged = []; for (const m of msgs) { if (merged.length && merged.at(-1).role === m.role) merged.at(-1).content += '\n' + m.content; else merged.push({ ...m }); }
+  try {
+    const r = await claude({ system, messages: merged, max_tokens: 1200 });
+    const m = textOf(r).match(/\{[\s\S]*\}/);
+    const j = m ? JSON.parse(m[0]) : null;
+    return j && ['post', 'teach', 'chat'].includes(j.action) ? j : { action: 'chat' };
+  } catch (e) { return { action: 'chat', error: e.message }; }
 }
