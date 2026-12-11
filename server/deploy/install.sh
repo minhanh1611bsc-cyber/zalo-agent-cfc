@@ -63,8 +63,10 @@ DEFAULT_DOMAIN="$(echo "$IP" | tr . -).sslip.io"
 read -r -p "Tên miền trỏ về máy chủ này (Enter = dùng $DEFAULT_DOMAIN miễn phí): " DOMAIN </dev/tty || true
 DOMAIN=${DOMAIN:-$DEFAULT_DOMAIN}
 if ! command -v caddy >/dev/null; then
-  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy.gpg
-  echo "deb [signed-by=/usr/share/keyrings/caddy.gpg] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main" > /etc/apt/sources.list.d/caddy.list
+  rm -f /etc/apt/sources.list.d/caddy.list
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' -o /etc/apt/sources.list.d/caddy-stable.list
+  chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -y >/dev/null; apt-get install -y caddy >/dev/null
 fi
 printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:3000\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
