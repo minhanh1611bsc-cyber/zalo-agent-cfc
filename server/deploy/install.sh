@@ -21,6 +21,7 @@ id "$USER_" >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/
 mkdir -p "$DATA"; chown "$USER_:$USER_" "$DATA"; chmod 700 "$DATA"
 
 echo "==> Tải mã nguồn"
+git config --global --add safe.directory "$APP/repo" 2>/dev/null || true
 if [ -d "$APP/repo/.git" ]; then git -C "$APP/repo" pull --ff-only; else mkdir -p "$APP"; git clone --depth 1 "$REPO" "$APP/repo"; fi
 (cd "$APP/repo/server" && npm install --omit=dev --no-audit --no-fund >/dev/null)
 chown -R "$USER_:$USER_" "$APP"
