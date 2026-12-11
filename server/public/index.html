@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zalo AI CFC</title>
+<meta name="claude:search" content="Trang quản trị kho kiến thức cho trợ lý AI trả lời khách hàng qua Zalo hotline của công ty. Người dùng sửa quy tắc, thông tin khóa học, câu hỏi thường gặp và kịch bản tư vấn, đánh dấu mục mâu thuẫn, chat thử với bot, ghi nhận khách hàng tiềm năng và xuất nội dung để dán vào trang cài đặt bot. Bố cục bảng điều khiển với thanh menu xanh đậm bên trái, giống CMS hay admin chatbot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the team's own bot admin — calm, dense, Vietnamese, nothing decorative.
+   IDEA: the bot vendor's control panel the team already knows: navy menu rail, light working pane.
+   PICTURE: the knowledge list with its open card; overview shows counts and what needs fixing.
+   COLOUR and TYPE: navy rail, white panes on pale blue-grey, blue primary, coral for conflicts; Be Vietnam Pro.
+   LAYOUT: fixed rail + top bar above 900px; below, rail becomes a scrolling top menu, panes stack. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6fb,#0c1220);--paper:light-dark(#fff,#141c2e);--ink:light-dark(#152033,#e4e9f2);--mute:light-dark(#5d6b82,#94a1b8);
+--line:light-dark(#dfe5ee,#26314a);--rail:#17234a;--rail2:#24356b;--blue:#2563eb;--blue2:light-dark(#e8efff,#1a2850);--coral:#e5533d;--coral2:light-dark(#fdebe7,#3b1f1a);--amber2:light-dark(#fff6dc,#352c12);--green:#169b5a;--green2:light-dark(#e3f6ec,#123326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+.pri{background:var(--blue);border-color:var(--blue);color:#fff}.dan{color:var(--coral)}.sm{min-height:36px;padding:0 12px;font-size:14px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{resize:vertical;min-height:100px;line-height:1.5}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}label small{font-weight:400;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+@media(min-width:900px){.app{grid-template-columns:250px minmax(0,1fr)}}
+aside{background:var(--rail);color:#cfd8f3;padding:18px 12px}
+@media(min-width:900px){aside{position:sticky;top:0;height:100vh;overflow:auto}}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 14px;color:#fff}.brand i{width:38px;height:38px;border-radius:10px;background:var(--blue);display:grid;place-items:center;font-style:normal;font-weight:700}
+.brand b{display:block;line-height:1.2}.brand span{font-size:12px;opacity:.7}
+.grp{font-size:12px;font-weight:700;color:#8fa0d6;margin:16px 10px 6px}
+aside nav button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:inherit;font-weight:500;min-height:40px;padding:0 12px}
+aside nav button[aria-current=true]{background:var(--rail2);color:#fff}
+.cnt{font-size:12px;background:#ffffff22;border-radius:99px;padding:1px 8px}.cnt.r{background:var(--coral);color:#fff}
+@media(max-width:899px){aside{padding:12px}aside nav{display:flex;gap:4px;overflow-x:auto}.grp{display:none}aside nav button{flex:none;width:auto;gap:8px}.brand{padding-bottom:10px}}
+.topbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:12px max(3vw,16px);background:var(--paper);border-bottom:1px solid var(--line)}
+.topbar b{font-size:18px}.chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--blue2);margin-left:6px}.chip.r{background:var(--coral2);color:var(--coral)}.chip.g{background:var(--green2);color:var(--green)}
+main{padding:20px max(3vw,16px) 60px;max-width:1280px}
+.head{background:var(--blue2);border-left:4px solid var(--blue);border-radius:12px;padding:14px 18px;margin-bottom:16px}
+.head small{font-size:12px;font-weight:700;color:var(--blue)}.head h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:2px 0 0}
+.banner{background:var(--amber2);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:15px}
+.banner .acts{margin-top:10px}
+.ws{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:1100px){.ws{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+.sec{background:var(--blue2);color:var(--blue);font-weight:700;border-left:4px solid var(--blue);border-radius:8px;padding:8px 14px;margin:6px 0 4px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input{flex:1 1 200px;width:auto}.bar select{flex:0 1 180px;width:auto}
+.list{display:flex;flex-direction:column;gap:8px;max-height:72vh;overflow:auto;padding:2px}.list>*{flex:none}
+.item{text-align:left;display:block;width:100%;padding:12px 14px;border-radius:12px;font-weight:400;min-height:0}
+.item[aria-current=true]{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
+.item b{display:block;font-weight:600;line-height:1.35}.item p{margin:4px 0 0;font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--blue2);margin:6px 6px 0 0}.tag.off{background:var(--amber2)}.tag.r{background:var(--coral2);color:var(--coral)}.tag.g{background:var(--green2);color:var(--green)}
+.flag{background:var(--coral2);color:var(--coral);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.empty{padding:30px 10px;text-align:center;color:var(--mute)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+h2{font-size:20px;margin:0 0 4px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:18px}
+.kpi{border-radius:14px;padding:16px;border:1px solid var(--line);background:var(--paper)}.kpi b{display:block;font-size:34px;line-height:1.1}.kpi span{font-size:14px;color:var(--mute)}
+.kpi.a{background:var(--blue2)}.kpi.b{background:var(--amber2)}.kpi.c{background:var(--green2)}.kpi.d{background:var(--coral2)}
+.rows{display:flex;flex-direction:column}.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.rw:first-child{border-top:0}
+.meter{height:8px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--blue)}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:400px;max-height:62vh;overflow:auto;padding:14px;background:var(--blue2);border-radius:14px}
+.msg{max-width:84%;padding:10px 14px;border-radius:16px;white-space:pre-wrap}.msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}.msg.a{align-self:flex-start;background:var(--paper);border-bottom-left-radius:4px}.msg.miss{border:2px solid var(--coral)}
+.send{display:flex;gap:8px;margin-top:12px}.send input{flex:1}
+pre{background:var(--blue2);border-radius:10px;padding:14px;max-height:320px;overflow:auto;white-space:pre-wrap;font-size:13px;line-height:1.5;margin:8px 0 0}
+.fld{padding:10px 0;border-top:1px solid var(--line)}.fld:first-child{border-top:0}.fld div{display:flex;justify-content:space-between;gap:10px;align-items:center}.fld p{margin:4px 0 0;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute)}
+.tog{display:inline-flex;align-items:center;gap:6px;min-height:36px}.tog input{width:20px;height:20px;accent-color:var(--blue)}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.thumbs .th{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--blue2)}.thumbs img{width:100%;height:100%;object-fit:cover}.thumbs button{position:absolute;top:2px;right:2px;min-height:26px;width:26px;padding:0;border-radius:99px;background:#000a;color:#fff;border:0}
+.gpick{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.gpick label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;font-weight:500;font-size:15px;border-radius:8px}.gpick label:hover{background:var(--blue2)}.gpick input{width:18px;height:18px;flex:none;accent-color:var(--blue)}
+.zdot{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:8px;background:#aab}.zdot.on{background:var(--green)}.zdot.mid{background:#e0a100}.zdot.off{background:var(--coral)}
+td select{width:auto;min-height:36px;padding:4px 8px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+ <div class="brand"><i>Z</i><div><b>Zalo Agent CFC</b><span>Quản lý Zalo AI</span></div></div>
+ <nav id="nav">
+  <div class="grp">TỔNG QUAN</div>
+  <button data-v="home">Tổng quan</button>
+  <div class="grp">ZALO</div>
+  <button data-v="zalo">Kết nối Zalo</button>
+  <button data-v="groups">Nhóm Zalo <span class="cnt" id="nGroups">0</span></button>
+  <button data-v="posts">Bài đăng <span class="cnt" id="nPosts">0</span></button>
+  <button data-v="vibe">Hoạt náo nhóm</button>
+  <button data-v="log">Nhật ký</button>
+  <div class="grp">CẤU HÌNH</div>
+  <button data-v="cfg">Cài đặt bot</button>
+  <div class="grp">ĐÀO TẠO</div>
+  <button data-v="kb">Kiến thức <span class="cnt" id="nKb">0</span></button>
+  <button data-v="rules">Quy tắc <span class="cnt" id="nRule">0</span></button>
+  <button data-v="fix">Cần xử lý <span class="cnt r" id="nFix">0</span></button>
+  <div class="grp">BÁO CÁO</div>
+  <button data-v="leads">Khách hàng <span class="cnt" id="nLead">0</span></button>
+  <div class="grp">CÔNG CỤ</div>
+  <button data-v="test">Chat thử</button>
+  <button data-v="exp">Sao lưu / xuất</button>
+ </nav>
+</aside>
+<div>
+ <div class="topbar"><div><b id="tbName">Đồng hành Cfc</b><span class="chip" id="tbOn">0 mục đang dùng</span><span class="chip r" id="tbFix" hidden></span><span class="chip" id="tbBot"></span></div><div style="display:flex;gap:10px;align-items:center"><span class="hint" id="clock"></span><button class="sm" id="logout" type="button">Đăng xuất</button></div></div>
+ <main>
+  <div class="banner" id="mode" hidden></div>
+  <div class="banner" id="seedBox" hidden><b>Kho đang trống.</b> Nạp bộ kiến thức đã dạy bot (Q&amp;A khóa Quản trị tài chính toàn diện + Q&amp;A dịch vụ, <span id="seedN">120</span> mục)?<div class="acts"><button class="pri" id="seedGo">Nạp bộ kiến thức</button></div><p class="hint" id="seedMsg"></p></div>
+
+  <section id="v-home">
+   <div class="head"><small>TỔNG QUAN</small><h1>Bot đang dùng những gì</h1></div>
+   <div class="kpis"><div class="kpi a"><b id="kOn">0</b><span>mục đang dùng</span></div><div class="kpi b"><b id="kDraft">0</b><span>bản nháp, chưa dùng</span></div><div class="kpi d"><b id="kFix">0</b><span>mục cần xử lý</span></div><div class="kpi c"><b id="kLead">0</b><span>khách hàng ghi nhận</span></div></div>
+   <div class="kpis"><div class="kpi a"><b id="kGroups">0</b><span>nhóm Zalo</span></div><div class="kpi c"><b id="kPost">0</b><span>nhóm nhận bài đăng</span></div><div class="kpi b"><b id="kVibe">0</b><span>nhóm hoạt náo</span></div><div class="kpi d"><b id="kQueue">0</b><span>bài đang chờ/đang đăng</span></div></div>
+   <div class="ws"><div class="card"><h2>Theo nhóm</h2><div class="rows" id="byCat"></div></div><div class="card"><h2>Cần làm tiếp</h2><div class="rows" id="todo"></div></div></div>
+  </section>
+
+  <section id="v-cfg" hidden>
+   <div class="head"><small>CẤU HÌNH</small><h1>Cài đặt bot</h1></div>
+   <form class="card" id="cfgF">
+    <div class="sec">Bot trên Zalo hotline</div>
+    <div class="row2"><div><label for="c_botOn">Bot tự trả lời khách</label><select id="c_botOn"><option value="on">Bật</option><option value="off">Tắt – để người trả lời</option></select></div><div><label for="c_pauseH">Nhân viên nhắn tay thì bot im lặng với khách đó (giờ)</label><input id="c_pauseH" type="number" min="0" max="72" step="0.5"></div></div>
+    <div class="row2"><div><label for="c_groupReply">Trong nhóm Zalo: trả lời khi có người tag số hotline</label><select id="c_groupReply"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div></div></div>
+    <p class="hint" id="botStat"></p>
+    <div class="sec">Tính cách và cách nói</div>
+    <div class="row2"><div><label for="c_botName">Tên của bot</label><input id="c_botName"></div><div><label for="c_selfCall">Bot tự xưng là <small>– ví dụ: em</small></label><input id="c_selfCall"></div></div>
+    <label for="c_aliases">Tên gọi khác <small>– cách nhau dấu phẩy</small></label><input id="c_aliases">
+    <label for="c_role">Vai trò</label><textarea id="c_role" rows="3"></textarea>
+    <label for="c_tone">Tính cách, giọng điệu</label><textarea id="c_tone" rows="3"></textarea>
+    <label for="c_greet">Lời chào mở đầu</label><textarea id="c_greet" rows="2"></textarea>
+    <div class="sec">Liên hệ và chuyển giao</div>
+    <div class="row2"><div><label for="c_hotline">Hotline</label><input id="c_hotline"></div><div><label for="c_cskh">CSKH nhận khách</label><input id="c_cskh"></div><div><label for="c_web">Website</label><input id="c_web"></div><div><label for="c_email">Email</label><input id="c_email"></div></div>
+    <label for="c_addr">Địa chỉ</label><input id="c_addr">
+    <label for="c_handoff">Khi nào chuyển cho người thật</label><textarea id="c_handoff" rows="3"></textarea>
+    <label for="c_fallback">Câu trả lời khi thiếu thông tin</label><textarea id="c_fallback" rows="2"></textarea>
+    <div class="acts"><button class="pri">Lưu cài đặt</button></div><p class="hint" id="cfgMeta"></p>
+   </form>
+  </section>
+
+  <section id="v-kb" hidden>
+   <div class="head"><small id="kbSmall">ĐÀO TẠO</small><h1 id="kbH">Kiến thức</h1></div>
+   <div class="ws">
+    <div class="card">
+     <div class="bar"><input id="q" type="search" placeholder="Tìm câu hỏi, nội dung…" aria-label="Tìm"><select id="fCat" aria-label="Nhóm"></select><select id="fSt" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="on">Đang dùng</option><option value="draft">Nháp</option></select></div>
+     <div class="bar"><button class="pri" id="new">+ Thêm mục</button><button id="impBtn">Nhập hàng loạt</button></div>
+     <p class="hint" id="cntLine"></p>
+     <div class="list" id="list"></div>
+    </div>
+    <div class="card" id="ed">
+     <form id="form">
+      <h2 id="edT">Thêm mục mới</h2>
+      <div class="row2"><div><label for="fKind">Loại</label><select id="fKind"><option value="faq">Câu hỏi – trả lời</option><option value="info">Thông tin sản phẩm</option><option value="script">Kịch bản tư vấn</option><option value="rule">Quy tắc cho bot</option></select></div><div><label for="fs">Trạng thái</label><select id="fs"><option value="on">Đang dùng</option><option value="draft">Nháp – bot chưa dùng</option></select></div></div>
+      <label for="fq">Câu hỏi / tiêu đề *</label><input id="fq" required>
+      <label for="fa">Câu trả lời / nội dung *</label><textarea id="fa" required rows="9"></textarea>
+      <div class="row2"><div><label for="fc">Nhóm</label><input id="fc" list="cats"><datalist id="cats"></datalist></div><div><label for="fk">Từ khóa, cách hỏi khác</label><input id="fk"></div></div>
+      <div id="flagBox"></div>
+      <details id="more"><summary>Thông tin cho tư vấn viên (khai thác, hot lead, chuyển giao)</summary>
+       <label for="fNeed">Thông tin cần khai thác từ khách</label><textarea id="fNeed" rows="3"></textarea>
+       <label for="fHot">Tín hiệu hot lead</label><textarea id="fHot" rows="2"></textarea>
+       <label for="fAct">Hành động xử lý & chuyển giao</label><textarea id="fAct" rows="2"></textarea>
+       <label for="fAtt">File đính kèm gửi khách</label><input id="fAtt">
+       <label for="fOld">Phiên bản trả lời cũ <small>(lưu để đối chiếu)</small></label><textarea id="fOld" rows="3"></textarea>
+       <label for="fFlag">Ghi chú cần xử lý <small>(xóa trống khi đã xử lý)</small></label><input id="fFlag">
+      </details>
+      <div class="acts"><button class="pri" type="submit">Lưu</button><button type="button" id="cp1">Sao chép nội dung</button><button type="button" id="cancel">Form mới</button><button type="button" class="dan" id="del" hidden>Xóa</button></div>
+      <p class="hint" id="meta"></p>
+     </form>
+     <div id="imp" hidden>
+      <h2>Nhập hàng loạt</h2>
+      <p class="hint">Dán CSV cột <b>cau_hoi, cau_tra_loi, nhom, tu_khoa</b> (dòng đầu là tiêu đề), hoặc chọn file .csv/.json sao lưu từ app này.</p>
+      <label for="impTxt">Dữ liệu</label><textarea id="impTxt" rows="8"></textarea>
+      <label for="impFile">Hoặc chọn file</label><input id="impFile" type="file" accept=".csv,.json,.txt">
+      <div class="acts"><button class="pri" id="impGo">Nhập (dạng nháp)</button><button id="impX">Đóng</button></div>
+     </div>
+    </div>
+   </div>
+  </section>
+
+  <section id="v-fix" hidden>
+   <div class="head"><small>ĐÀO TẠO</small><h1>Cần xử lý</h1></div>
+   <div class="ws">
+    <div class="card"><h2>Nội dung mâu thuẫn hoặc cũ</h2><p class="hint">Bot dễ trả lời sai khi hai chỗ nói khác nhau. Mở từng mục, sửa nội dung, xóa ghi chú rồi chuyển “Đang dùng”.</p><div class="rows" id="fixList"></div></div>
+    <div class="card"><h2>Câu bot chưa trả lời được</h2><p class="hint">Từ chat thử, hoặc dán câu khách đã hỏi mà bot trả lời sai.</p>
+     <form class="send" id="gapF"><input id="gapIn" placeholder="Câu hỏi của khách…" aria-label="Câu hỏi thiếu"><button class="pri">Thêm</button></form><div class="rows" id="gapList" style="margin-top:10px"></div></div>
+   </div>
+  </section>
+
+  <section id="v-leads" hidden>
+   <div class="head"><small>BÁO CÁO</small><h1>Khách hàng tiềm năng</h1></div>
+   <div class="ws">
+    <div class="card"><div class="bar"><input id="lq" type="search" placeholder="Tìm tên, SĐT, nhu cầu…" aria-label="Tìm khách"><select id="lSt" aria-label="Lọc tình trạng"></select></div><button class="pri" id="lNew">+ Ghi nhận khách</button><div class="list" id="lList" style="margin-top:10px"></div></div>
+    <form class="card" id="lF">
+     <h2 id="lT">Ghi nhận khách mới</h2><p class="hint">Theo mẫu tóm tắt lead chuyển bộ phận tư vấn.</p>
+     <div class="row2"><div><label for="l_name">Họ tên *</label><input id="l_name" required></div><div><label for="l_phone">SĐT/Zalo được phép dùng</label><input id="l_phone" inputmode="tel"></div><div><label for="l_org">Chức danh / doanh nghiệp</label><input id="l_org"></div><div><label for="l_level">Cấp độ / dịch vụ quan tâm</label><input id="l_level" list="lvls"><datalist id="lvls"><option value="Cấp 1 – Tác nghiệp"><option value="Cấp 2 – Điều hành"><option value="Cấp 3 – Chiến lược"><option value="Cả 3 cấp"><option value="Quản trị thuế cho lãnh đạo"><option value="Tư vấn tài chính"><option value="Tư vấn nhân sự"></datalist></div><div><label for="l_n">Số người học</label><input id="l_n"></div><div><label for="l_time">Giờ thuận tiện liên hệ</label><input id="l_time"></div></div>
+     <label for="l_need">Vấn đề khách đang gặp</label><textarea id="l_need" rows="3"></textarea>
+     <label for="l_ask">Cần giải đáp</label><input id="l_ask" placeholder="học phí / lịch học / online-offline / giảng viên…">
+     <div class="row2"><div><label for="l_status">Tình trạng</label><select id="l_status"></select></div><div><label for="l_owner">Người phụ trách</label><input id="l_owner"></div></div>
+     <label for="l_note">Bước tiếp theo / ghi chú</label><textarea id="l_note" rows="2"></textarea>
+     <div class="acts"><button class="pri">Lưu</button><button type="button" id="lCopy">Sao chép tóm tắt lead</button><button type="button" class="dan" id="lDel" hidden>Xóa</button></div><p class="hint" id="lMeta"></p>
+    </form>
+   </div>
+  </section>
+
+  <section id="v-test" hidden>
+   <div class="head"><small>CÔNG CỤ</small><h1>Chat thử như khách hàng</h1></div>
+   <div class="ws">
+    <div class="card"><div class="chat" id="chat" aria-live="polite"></div><form class="send" id="sendF"><input id="msg" placeholder="Nhập tin nhắn của khách…" aria-label="Tin nhắn"><button class="pri">Gửi</button></form><div class="acts"><button class="sm" id="reset">Cuộc trò chuyện mới</button></div></div>
+    <div class="card"><h2>Câu mẫu</h2><p class="hint">Bot thử chỉ dùng quy tắc và kiến thức đang bật, như khi chạy thật. Câu viền đỏ là bot thiếu thông tin, sẽ vào mục Cần xử lý.</p><div id="samples" class="acts"></div><p class="hint" id="testNote"></p></div>
+   </div>
+  </section>
+
+  <section id="v-exp" hidden>
+   <div class="head"><small>CÔNG CỤ</small><h1>Xuất sang bot Zalo</h1></div>
+   <div class="ws">
+    <div class="card"><h2>1 · Trang Cài đặt của bot</h2><p class="hint">Sao chép từng ô vào đúng ô cùng tên ở trang Cài đặt.</p><div id="cfgOut"></div></div>
+    <div class="card"><h2>2 · Kiến thức</h2><p class="hint">Gồm quy tắc + kiến thức đang dùng. Dán vào mục Kiến thức, hoặc tải file .md lên mục Tài liệu.</p>
+     <div class="bar" style="margin-top:10px"><select id="expPart" aria-label="Phần xuất"><option value="all">Tất cả</option><option value="rule">Chỉ quy tắc</option><option value="kb">Chỉ kiến thức</option></select></div>
+     <pre id="pKb"></pre><div class="acts"><button class="sm" id="cpKb">Sao chép</button><button class="sm" data-dl="md">Tải .md</button><button class="sm" data-dl="csv">Tải .csv</button><button class="sm" data-dl="json">Sao lưu toàn bộ .json</button></div></div>
+   </div>
+   <div class="card" style="margin-top:18px"><h2>Cách cập nhật bot</h2><ol><li>Sửa và duyệt ở Kiến thức, Quy tắc; xử lý hết mục Cần xử lý.</li><li>Thử ở Chat thử.</li><li>Mở trang quản trị bot: dán các ô Cài đặt, thay nội dung ở mục Kiến thức hoặc tải file .md vào Tài liệu.</li><li>Bấm Khởi động lại bot nếu trang yêu cầu.</li></ol><p class="hint">Bot Zalo của app đọc thẳng kiến thức ở đây, sửa xong là bot dùng ngay. Phần xuất này chỉ để sao lưu hoặc dùng cho nền tảng khác.</p></div>
+  </section>
+  <section id="v-zalo" hidden>
+   <div class="head"><small>ZALO</small><h1>Kết nối Zalo</h1></div>
+   <div class="ws">
+    <div class="card">
+     <h2>Số Zalo hotline</h2>
+     <p id="zStat" style="font-size:18px;font-weight:600;margin:8px 0"></p>
+     <p class="hint" id="zSub"></p>
+     <div id="zQrBox" hidden style="text-align:center;margin:14px 0"><img id="zQr" alt="Mã QR đăng nhập Zalo" width="240" height="240" style="background:#fff;padding:8px;border-radius:12px"><p class="hint" id="zQrNote">Mở Zalo trên điện thoại của SỐ HOTLINE → biểu tượng quét QR → quét mã này → bấm Xác nhận.</p></div>
+     <div class="acts"><button class="pri" id="zLogin">Đăng nhập bằng mã QR</button><button id="zCancel" hidden>Hủy đăng nhập</button><button id="zRe" hidden>Nối lại</button><button id="zSync">Đồng bộ danh sách nhóm</button><button class="dan" id="zOut">Đăng xuất Zalo</button></div>
+     <p class="hint">Zalo chỉ cho một thiết bị web đăng nhập mỗi lần. Máy chủ giữ phiên này; nếu bạn tự đăng nhập Zalo Web ở nơi khác, phiên ở đây sẽ bị đẩy ra và cần quét QR lại.</p>
+    </div>
+    <div class="card">
+     <h2>Người được dạy bot qua Zalo</h2>
+     <p class="hint">Người này nhắn lệnh cho số hotline (/day, /sua, /viet, /gui…) và được bot nhận ra là chủ.</p>
+     <div id="admReq"></div><div id="admList" class="rows"></div>
+     <form class="send" id="admF"><input id="admUid" placeholder="Dán uid Zalo để thêm trực tiếp" inputmode="numeric" aria-label="uid"><button class="pri">Thêm</button></form>
+     <p class="hint">Người lạ nhắn “/dangky” cho số hotline sẽ hiện ở đây chờ bạn duyệt.</p>
+    </div>
+   </div>
+   <div class="card" style="margin-top:18px"><h2>Nhập dữ liệu từ app cũ</h2><p class="hint">Ở app cũ (Vercel) vào “Xuất sang bot Zalo” → “Sao lưu toàn bộ .json”, rồi chọn file đó ở đây. Kiến thức, khách, cài đặt sẽ được gộp vào (mục trùng mã được ghi đè).</p>
+    <input id="impOld" type="file" accept=".json,application/json"><p class="hint" id="impOldMsg"></p>
+    <div class="acts"><button class="sm" id="dlAll">Tải bản sao lưu toàn bộ (.json)</button></div></div>
+  </section>
+
+  <section id="v-groups" hidden>
+   <div class="head"><small>ZALO</small><h1>Nhóm Zalo</h1></div>
+   <div class="card">
+    <p class="hint" style="margin-top:0">Mỗi nhóm có 3 công tắc. <b>Trả lời khi được tag</b>: bot chỉ trả lời khi có người tag số hotline. <b>Cho đăng bài</b>: nhóm nằm trong danh sách nhận bài đăng (nhóm khách hàng CFC). <b>Hoạt náo</b>: bot tự chào sáng/tối, chúc mừng, sinh nhật (dành cho nhóm nội bộ như FCER Relax).</p>
+    <div class="bar"><input id="gq" type="search" placeholder="Tìm tên nhóm…" aria-label="Tìm nhóm"><select id="gKind" aria-label="Loại nhóm"><option value="">Mọi loại</option><option value="khach">Nhóm khách hàng</option><option value="noibo">Nhóm nội bộ</option></select><select id="gFlag" aria-label="Lọc"><option value="">Tất cả</option><option value="post">Đang cho đăng bài</option><option value="vibe">Đang hoạt náo</option><option value="noreply">Tắt trả lời tag</option></select><button class="sm" id="gSync">Đồng bộ lại</button></div>
+    <div class="bar" id="gBulk"><span class="hint" id="gSel" style="align-self:center">Chưa chọn nhóm nào</span>
+     <select id="bField" aria-label="Công tắc"><option value="allowPost">Cho đăng bài</option><option value="replyTag">Trả lời khi được tag</option><option value="vibe">Hoạt náo</option><option value="kind">Loại nhóm</option></select>
+     <select id="bVal" aria-label="Giá trị"></select><button class="sm pri" id="bGo">Áp dụng cho nhóm đã chọn</button></div>
+    <div class="scroll"><table><thead><tr><th><input type="checkbox" id="gAll" aria-label="Chọn tất cả" style="width:auto"></th><th>Tên nhóm</th><th>Thành viên</th><th>Loại</th><th>Trả lời khi tag</th><th>Cho đăng bài</th><th>Hoạt náo</th></tr></thead><tbody id="gBody"></tbody></table></div>
+    <p class="empty" id="gEmpty" hidden>Chưa có nhóm nào. Đăng nhập Zalo ở mục “Kết nối Zalo”, hệ thống sẽ tự lấy danh sách nhóm.</p>
+   </div>
+  </section>
+
+  <section id="v-posts" hidden>
+   <div class="head"><small>ZALO</small><h1>Bài đăng vào nhóm</h1></div>
+   <div class="ws">
+    <div class="card"><div class="bar"><button class="pri" id="pNew">+ Bài mới</button><select id="pSt" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="draft">Nháp</option><option value="scheduled">Chờ đăng</option><option value="sending">Đang đăng</option><option value="done">Đã xong</option><option value="partial">Một phần lỗi</option><option value="failed">Lỗi</option></select></div>
+     <div class="list" id="pList"></div>
+     <details><summary>Nhịp đăng (chống bị Zalo khóa)</summary><div class="row2"><div><label for="c_postGapMin">Nghỉ giữa 2 nhóm: tối thiểu (giây)</label><input id="c_postGapMin" type="number" min="10" max="600"></div><div><label for="c_postGapMax">tối đa (giây)</label><input id="c_postGapMax" type="number" min="10" max="900"></div></div><label for="c_postMaxPerDay">Tối đa số lượt đăng mỗi ngày</label><input id="c_postMaxPerDay" type="number" min="1" max="1000"><div class="acts"><button class="sm pri" type="button" id="pCfg">Lưu nhịp đăng</button></div><p class="hint">50 nhóm × 25–60 giây ≈ 20–40 phút cho một bài. Giữ nhịp chậm để số hotline an toàn.</p></details>
+    </div>
+    <form class="card" id="pF">
+     <h2 id="pT">Bài mới</h2>
+     <label for="pTitle">Tên bài <small>– chỉ để bạn dễ tìm</small></label><input id="pTitle" maxlength="120">
+     <label for="pText">Nội dung bài</label><textarea id="pText" rows="9" maxlength="6000" placeholder="Nội dung gửi vào nhóm…"></textarea>
+     <div class="row2"><div><input id="pBrief" placeholder="Nhờ AI soạn: ví dụ “thông báo workshop thứ 7, nhấn mạnh quyền lợi”" aria-label="Yêu cầu cho AI"></div><div><button type="button" class="sm" id="pAi">AI soạn / viết lại giúp</button></div></div>
+     <label>Ảnh đính kèm <small>– tối đa 9, tự nén cho nhẹ</small></label>
+     <div id="pImgs" class="thumbs"></div><input id="pFile" type="file" accept="image/*" multiple>
+     <label>Đăng vào nhóm nào <small id="pGCount"></small></label>
+     <div class="bar"><button type="button" class="sm" id="pAllK">Tất cả nhóm khách</button><button type="button" class="sm" id="pAllP">Tất cả nhóm cho đăng bài</button><button type="button" class="sm" id="pNone">Bỏ chọn</button><input id="pGq" type="search" placeholder="Lọc tên nhóm…" aria-label="Lọc nhóm"></div>
+     <div class="gpick" id="pGroups"></div>
+     <p class="hint" id="pGHint"></p>
+     <label>Thời điểm</label>
+     <div class="row2"><div><select id="pWhen"><option value="now">Đăng ngay</option><option value="at">Hẹn giờ</option></select></div><div><input id="pAt" type="datetime-local" aria-label="Giờ hẹn" hidden></div></div>
+     <div class="acts"><button class="pri" id="pGo">Đăng / Hẹn giờ</button><button type="button" id="pDraft">Lưu nháp</button><button type="button" id="pCopy" hidden>Nhân bản</button><button type="button" id="pCancel" hidden>Hủy lịch đăng</button><button type="button" id="pRetry" hidden>Gửi lại nhóm lỗi</button><button type="button" class="dan" id="pDel" hidden>Xóa</button></div>
+     <p class="hint" id="pMeta"></p><div id="pTargets"></div>
+    </form>
+   </div>
+  </section>
+
+  <section id="v-vibe" hidden>
+   <div class="head"><small>ZALO</small><h1>Hoạt náo nhóm nội bộ</h1></div>
+   <div class="ws">
+    <form class="card" id="vibeF">
+     <p class="hint" style="margin-top:0">Chỉ chạy ở những nhóm bạn bật “Hoạt náo” ở mục Nhóm Zalo (ví dụ FCER Relax). Bot nói như một đồng nghiệp vui tính, mỗi nhóm lệch giờ ±10 phút cho tự nhiên.</p>
+     <div class="row2"><div><label for="c_vibeOn">Hoạt náo</label><select id="c_vibeOn"><option value="on">Bật</option><option value="off">Tắt tất cả</option></select></div><div><label for="c_vibeWeekend">Chào sáng/tối cả thứ 7, chủ nhật</label><select id="c_vibeWeekend"><option value="off">Không</option><option value="on">Có</option></select></div></div>
+     <div class="sec">Chào theo giờ</div>
+     <div class="row2"><div><label for="c_vibeMorning">Chào buổi sáng</label><select id="c_vibeMorning"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeMorningTime">Giờ chào</label><input id="c_vibeMorningTime" type="time"></div>
+     <div><label for="c_vibeEvening">Chúc buổi tối</label><select id="c_vibeEvening"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeEveningTime">Giờ chúc</label><input id="c_vibeEveningTime" type="time"></div>
+     <div><label for="c_vibeBirthday">Chúc mừng sinh nhật</label><select id="c_vibeBirthday"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeBirthdayTime">Giờ chúc sinh nhật</label><input id="c_vibeBirthdayTime" type="time"></div></div>
+     <div class="sec">Phản ứng với tin trong nhóm</div>
+     <div class="row2"><div><label for="c_vibeCongrats">Chúc mừng khi ai đó có tin vui (chốt đơn, doanh số…), dù có tag hay không</label><select id="c_vibeCongrats"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeWelcome">Chào thành viên mới vào nhóm</label><select id="c_vibeWelcome"><option value="on">Bật</option><option value="off">Tắt</option></select></div></div>
+     <label for="c_vibeChatPct">Thỉnh thoảng góp vui vào câu chuyện (% số tin, 0 = không)</label><input id="c_vibeChatPct" type="number" min="0" max="100">
+     <div class="sec">Giới hạn cho tự nhiên</div>
+     <div class="row2"><div><label for="c_vibeMaxPerDay">Tối đa số tin chủ động mỗi nhóm mỗi ngày</label><input id="c_vibeMaxPerDay" type="number" min="1" max="50"></div><div><label for="c_vibeMinGapMin">Cách nhau tối thiểu (phút)</label><input id="c_vibeMinGapMin" type="number" min="1" max="240"></div><div><label for="c_vibeQuietFrom">Giờ yên tĩnh: từ</label><input id="c_vibeQuietFrom" type="time"></div><div><label for="c_vibeQuietTo">đến</label><input id="c_vibeQuietTo" type="time"></div></div>
+     <label for="c_vibeStyle">Ghi chú giọng điệu riêng cho nhóm nội bộ <small>– ví dụ: hay đùa, gọi nhau là “cả nhà”, xưng “em”…</small></label><textarea id="c_vibeStyle" rows="3"></textarea>
+     <div class="acts"><button class="pri">Lưu cài đặt hoạt náo</button></div>
+     <div class="sec">Xem thử (không gửi vào nhóm)</div>
+     <div class="acts" style="margin-top:6px"><button type="button" class="sm" data-vt="morning">Câu chào sáng</button><button type="button" class="sm" data-vt="evening">Câu chúc tối</button><button type="button" class="sm" data-vt="birthday">Chúc sinh nhật</button><button type="button" class="sm" data-vt="congrats">Chúc mừng doanh số</button></div>
+     <pre id="vOut" hidden></pre>
+    </form>
+    <div class="card">
+     <h2>Sinh nhật thành viên</h2><p class="hint">Đến ngày, bot tự chúc và tag người đó (nếu chọn từ danh sách thành viên nhóm).</p>
+     <form id="bdF"><div class="row2"><div><label for="bdGroup">Nhóm</label><select id="bdGroup"></select></div><div><label for="bdMem">Chọn thành viên nhóm <small>(để tag đúng người)</small></label><select id="bdMem"><option value="">— hoặc tự gõ tên —</option></select></div>
+      <div><label for="bdName">Tên</label><input id="bdName" required></div><div class="row2" style="gap:8px"><div><label for="bdDay">Ngày</label><input id="bdDay" type="number" min="1" max="31" required></div><div><label for="bdMonth">Tháng</label><input id="bdMonth" type="number" min="1" max="12" required></div></div></div>
+      <div class="acts"><button class="pri">Thêm sinh nhật</button><button type="button" class="sm" id="bdNames">Tải tên thành viên các nhóm hoạt náo</button></div></form>
+     <div class="rows" id="bdList" style="margin-top:12px"></div>
+    </div>
+   </div>
+  </section>
+
+  <section id="v-log" hidden>
+   <div class="head"><small>ZALO</small><h1>Nhật ký hoạt động</h1></div>
+   <div class="card"><div class="bar"><select id="lgType" aria-label="Loại"><option value="">Tất cả</option><option value="post">Đăng bài</option><option value="vibe">Hoạt náo</option><option value="nhom">Trả lời trong nhóm</option><option value="khach">Khách nhắn riêng</option><option value="loi">Lỗi</option><option value="zalo">Kết nối</option></select><button class="sm" id="lgRe">Làm mới</button></div><div class="rows" id="lgList"></div></div>
+  </section>
+ </main>
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div id="login" hidden style="position:fixed;inset:0;background:rgba(15,30,60,.55);display:grid;place-items:center;z-index:50">
+ <form id="loginF" class="card" style="width:min(360px,90vw)"><h2>Đăng nhập</h2><p class="hint">Nhập mật khẩu quản trị bot Zalo CFC.</p>
+  <label for="pw">Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" required>
+  <div class="acts"><button class="pri">Vào</button></div><p class="hint" id="loginMsg" style="color:#b42318"></p></form></div>
+<style>#login[hidden]{display:none!important}</style>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()};
+const fmt=t=>t?new Date(t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):'';
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Đã sao chép')}catch(e){toast('Trình duyệt chặn sao chép – bôi đen rồi Ctrl+C')}};
+const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch bản',rule:'Quy tắc'};
+const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
+const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'0',vibeMaxPerDay:'8',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
+const DEF={...OPSDEF,botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2',groupReply:'on'};
+let GROUPS=[],POSTS=[],BDAYS=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
+
+/* ---------- storage ---------- */
+const LS={get(k){try{return JSON.parse(localStorage.getItem('zkb2_'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('zkb2_'+k,JSON.stringify(v))}catch(e){}}};
+function localLoad(){KB=LS.get('kb')||[];GAPS=LS.get('gaps')||[];LEADS=LS.get('leads')||[];CFG={...DEF,...(LS.get('cfg')||{})};gotKb=true;renderAll()}
+const arr={kb:()=>KB,gaps:()=>GAPS,leads:()=>LEADS,bdays:()=>BDAYS};
+let KEY='';try{KEY=localStorage.getItem('zkb2_key')||''}catch(e){}
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-app-key':KEY},body:body?JSON.stringify(body):undefined});
+ if(r.status===401){askKey('Mật khẩu không đúng hoặc đã đổi.');throw new Error('Cần đăng nhập')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('Lỗi '+r.status)),{status:r.status});return j}
+function applyRemote(j){GROUPS=j.groups||GROUPS;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
+async function put(col,it){it.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'put',col,item:it}));const a=arr[col]();const i=a.findIndex(x=>x.id===it.id);i<0?a.unshift(it):a[i]=it;LS.set(col,a);renderAll()}
+async function del(col,id){if(live)return applyRemote(await api('/api/data',{op:'del',col,id}));const a=arr[col]();a.splice(a.findIndex(x=>x.id===id),1);LS.set(col,a);renderAll()}
+async function putCfg(c){c.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'cfg',cfg:c}));CFG=c;LS.set('cfg',c);renderAll()}
+const fail=e=>{console.error(e);toast('Không lưu được: '+(e&&e.message||'lỗi kết nối'))};
+
+/* ---------- navigation ---------- */
+function go(v){view=v;if(v==='rules'){kbMode='rule';v='kb'}else if(v==='kb')kbMode='kb';
+ $$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
+ if(v==='kb'){$('#kbH').textContent=kbMode==='rule'?'Quy tắc cho bot':'Kiến thức';$('#kbSmall').textContent='ĐÀO TẠO';renderCats();renderList();if(!sel)openItem(null)}
+ if(v==='exp')renderExp();goExtra(v);if(v==='test')renderChat();if(v==='leads'&&!lsel)openLead(null);
+ try{localStorage.setItem('zkb2_view',view)}catch(e){}window.scrollTo(0,0)}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
+
+/* ---------- knowledge ---------- */
+const inMode=x=>kbMode==='rule'?x.kind==='rule':x.kind!=='rule';
+const cats=()=>[...new Set(KB.filter(inMode).map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+function renderCats(){const cs=cats(),v=$('#fCat').value;$('#fCat').innerHTML='<option value="">Mọi nhóm</option>'+cs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('');$('#cats').innerHTML=[...new Set(KB.map(x=>x.category))].map(c=>`<option value="${esc(c)}">`).join('')}
+function renderList(){const q=norm($('#q').value),c=$('#fCat').value,st=$('#fSt').value;
+ const rows=KB.filter(x=>inMode(x)&&(!c||x.category===c)&&(!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
+ $('#cntLine').textContent=rows.length+' mục';
+ $('#list').innerHTML=rows.length?rows.map(x=>`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p><span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`}
+const ord=(a,b)=>(a.priority||0)-(b.priority||0)||(a.category||'').localeCompare(b.category||'','vi')||String(a.src||'').localeCompare(String(b.src||''),'vi',{numeric:true});
+const F={fq:'question',fa:'answer',fc:'category',fk:'keywords',fNeed:'needInfo',fHot:'hotLead',fAct:'action',fAtt:'attach',fOld:'oldAnswer',fFlag:'flag'};
+function openItem(id,pre){$('#form').hidden=false;$('#imp').hidden=true;sel=id;const x=KB.find(k=>k.id===id);
+ $('#edT').textContent=x?'Sửa mục':'Thêm mục mới';for(const k in F)$('#'+k).value=x?x[F[k]]||'':'';
+ if(!x&&pre)$('#fq').value=pre;$('#fKind').value=x?x.kind:(kbMode==='rule'?'rule':'faq');$('#fs').value=x?x.status:'on';
+ $('#flagBox').innerHTML=x&&x.flag?`<div class="flag">⚠ ${esc(x.flag)}</div>`:'';$('#more').open=!!(x&&(x.needInfo||x.flag||x.oldAnswer));
+ $('#del').hidden=!x;$('#meta').textContent=x?(x.src?'Nguồn: '+x.src+' · ':'')+'Cập nhật: '+fmt(x.updatedAt):'';$('#form').dataset.gap=pre?openItem.gap||'':'';renderList()}
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){openItem(b.dataset.id);if(innerWidth<1100)$('#ed').scrollIntoView({behavior:'smooth'})}});
+$('#new').onclick=()=>{openItem(null);$('#fq').focus()};$('#cancel').onclick=()=>openItem(null);
+['#q','#fCat','#fSt'].forEach(s=>$(s).addEventListener('input',renderList));
+$('#cp1').onclick=()=>copy($('#fq').value+'\n'+$('#fa').value);
+$('#form').addEventListener('submit',async e=>{e.preventDefault();const old=KB.find(k=>k.id===sel)||{};
+ const it={...old,id:old.id||uid(),kind:$('#fKind').value,status:$('#fs').value,createdAt:old.createdAt||Date.now()};for(const k in F)it[F[k]]=$('#'+k).value.trim();
+ try{await put('kb',it);sel=it.id;toast('Đã lưu');const g=$('#form').dataset.gap;if(g){await del('gaps',g);$('#form').dataset.gap=''}setTimeout(()=>openItem(it.id),50)}catch(er){fail(er)}});
+let arm=0;$('#del').onclick=async()=>{if(Date.now()-arm>3000){arm=Date.now();$('#del').textContent='Bấm lần nữa để xóa';setTimeout(()=>$('#del').textContent='Xóa',3000);return}try{await del('kb',sel);toast('Đã xóa');openItem(null)}catch(er){fail(er)}};
+/* import */
+$('#impBtn').onclick=()=>{$('#form').hidden=true;$('#imp').hidden=false};$('#impX').onclick=()=>openItem(null);
+$('#impFile').onchange=async e=>{const f=e.target.files[0];if(f)$('#impTxt').value=await f.text()};
+function parseCSV(t){const out=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'&&t[i+1]=='"'){c+='"';i++}else if(ch=='"')q=false;else c+=ch}else if(ch=='"')q=true;else if(ch==','||ch==';'||ch=='\t'){r.push(c);c=''}else if(ch=='\n'){r.push(c);out.push(r);r=[];c=''}else if(ch!='\r')c+=ch}if(c||r.length){r.push(c);out.push(r)}return out.filter(x=>x.some(v=>v.trim()))}
+$('#impGo').onclick=async()=>{const t=$('#impTxt').value.trim().replace(/^﻿/,'');if(!t)return toast('Chưa có dữ liệu');let items=[];
+ try{if(t[0]=='['||t[0]=='{'){const j=JSON.parse(t);items=(Array.isArray(j)?j:j.kb||[])}else{const rows=parseCSV(t);const body=/cau|question/.test(norm(rows[0].join(',')))?rows.slice(1):rows;items=body.map(r=>({question:r[0],answer:r[1],category:r[2]||'',keywords:r[3]||''}))}}catch(er){return toast('Không đọc được dữ liệu')}
+ items=items.filter(x=>x.question&&x.answer);if(!items.length)return toast('Không có dòng hợp lệ');$('#impGo').disabled=true;let n=0;
+ for(const x of items){try{await put('kb',{kind:'faq',priority:0,...x,id:x.id&&!KB.some(k=>k.id===x.id)?x.id:uid(),status:x.id?x.status||'draft':'draft',createdAt:Date.now()});n++}catch(er){fail(er);break}}
+ $('#impGo').disabled=false;$('#impTxt').value='';toast('Đã nhập '+n+' mục');openItem(null)};
+
+/* ---------- seed ---------- */
+let SEED=null;fetch('seed.json').then(r=>r.ok?r.json():null).then(j=>{SEED=j;if(j)$('#seedN').textContent=j.length;showSeed()}).catch(()=>{});
+function showSeed(){$('#seedBox').hidden=true;return;$('#seedBox').hidden=!(SEED&&gotKb&&KB.length===0)}
+$('#seedGo').onclick=async()=>{if(!SEED)return;$('#seedGo').disabled=true;let n=0;const have=new Set(KB.map(x=>x.id));
+ if(live){const items=SEED.filter(d=>!have.has(d.id)).map(d=>({...d,createdAt:Date.now(),updatedAt:Date.now()}));$('#seedMsg').textContent='Đang nạp '+items.length+' mục…';
+  try{applyRemote(await api('/api/data',{op:'bulk',col:'kb',items}));toast('Đã nạp '+items.length+' mục')}catch(er){fail(er)}$('#seedGo').disabled=false;$('#seedMsg').textContent='';showSeed();return}
+ for(const d of SEED){if(have.has(d.id))continue;try{await put('kb',{...d,createdAt:Date.now()});n++;$('#seedMsg').textContent='Đã nạp '+n+'/'+SEED.length+'…'}catch(er){fail(er);break}if(live)await new Promise(r=>setTimeout(r,120))}
+ $('#seedGo').disabled=false;$('#seedMsg').textContent='';toast('Đã nạp '+n+' mục');showSeed()};
+
+/* ---------- fix list + gaps ---------- */
+function renderFix(){const f=KB.filter(x=>x.flag).sort(ord);
+ $('#fixList').innerHTML=f.length?f.map(x=>`<div class="rw"><div><b>${esc(x.question)}</b><div class="hint">${esc(x.src||'')} · ${x.status==='draft'?'Nháp':'Đang dùng'}</div><div class="flag" style="margin-top:6px">${esc(x.flag)}</div></div><button class="sm" data-open="${esc(x.id)}">Mở</button></div>`).join(''):'<div class="empty">Không còn mục mâu thuẫn.</div>';
+ $('#gapList').innerHTML=GAPS.length?GAPS.sort((a,b)=>b.at-a.at).map(g=>`<div class="rw"><div><b>${esc(g.q)}</b><div class="hint">${esc(g.src||'')} · ${esc(fmt(g.at))}</div></div><div class="acts" style="margin:0"><button class="sm pri" data-fixg="${esc(g.id)}">Soạn đáp án</button><button class="sm" data-rmg="${esc(g.id)}">Bỏ</button></div></div>`).join(''):'<div class="empty">Chưa có câu nào.</div>'}
+$('#v-fix').addEventListener('click',async e=>{const o=e.target.closest('[data-open]'),f=e.target.closest('[data-fixg]'),r=e.target.closest('[data-rmg]');
+ if(o){const x=KB.find(k=>k.id===o.dataset.open);go(x.kind==='rule'?'rules':'kb');openItem(x.id)}
+ if(f){const g=GAPS.find(x=>x.id===f.dataset.fixg);go('kb');openItem.gap=g.id;openItem(null,g.q);$('#fa').focus()}
+ if(r)try{await del('gaps',r.dataset.rmg)}catch(er){fail(er)}});
+$('#gapF').addEventListener('submit',async e=>{e.preventDefault();const v=$('#gapIn').value.trim();if(!v)return;try{await put('gaps',{id:uid(),q:v,src:'Thêm tay',at:Date.now()});$('#gapIn').value=''}catch(er){fail(er)}});
+
+/* ---------- leads ---------- */
+const LF=['name','phone','org','level','n','time','need','ask','status','owner','note'];
+$('#lSt').innerHTML='<option value="">Mọi tình trạng</option>'+LST.map(s=>`<option>${s}</option>`).join('');$('#l_status').innerHTML=LST.map(s=>`<option>${s}</option>`).join('');
+function renderLeads(){const q=norm($('#lq').value),s=$('#lSt').value;const rows=LEADS.filter(l=>(!s||l.status===s)&&(!q||norm(LF.map(k=>l[k]).join(' ')).includes(q))).sort((a,b)=>b.createdAt-a.createdAt);
+ $('#lList').innerHTML=rows.length?rows.map(l=>`<button class="item card" data-l="${esc(l.id)}" aria-current="${lsel===l.id}"><b>${esc(l.name)} ${l.phone?'· '+esc(l.phone):''}</b><p>${esc([l.level,l.need].filter(Boolean).join(' — '))}</p><span class="tag ${/Đã/.test(l.status)?'g':''}">${esc(l.status)}</span><span class="tag off">${esc(fmt(l.createdAt))}</span></button>`).join(''):'<div class="empty">Chưa ghi nhận khách nào.</div>'}
+function openLead(id){lsel=id;const l=LEADS.find(x=>x.id===id);$('#lT').textContent=l?'Sửa thông tin khách':'Ghi nhận khách mới';LF.forEach(k=>$('#l_'+k).value=l?l[k]||'':(k==='status'?LST[0]:''));$('#lDel').hidden=!l;$('#lMeta').textContent=l?'Cập nhật: '+fmt(l.updatedAt):'';renderLeads()}
+$('#lList').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)openLead(b.dataset.l)});$('#lNew').onclick=()=>{openLead(null);$('#l_name').focus()};
+['#lq','#lSt'].forEach(s=>$(s).addEventListener('input',renderLeads));
+$('#lF').addEventListener('submit',async e=>{e.preventDefault();const old=LEADS.find(x=>x.id===lsel)||{};const l={...old,id:old.id||uid(),createdAt:old.createdAt||Date.now()};LF.forEach(k=>l[k]=$('#l_'+k).value.trim());try{await put('leads',l);lsel=l.id;toast('Đã lưu khách')}catch(er){fail(er)}});
+$('#lCopy').onclick=()=>{const v=k=>$('#l_'+k).value.trim()||'...';copy(`[LEAD CFC VIETNAM]\n- Họ tên: ${v('name')}\n- Chức danh/doanh nghiệp: ${v('org')}\n- SĐT/Zalo liên hệ: ${v('phone')}\n- Vấn đề khách đang gặp: ${v('need')}\n- Cấp độ/dịch vụ quan tâm: ${v('level')}\n- Số lượng người học: ${v('n')}\n- Cần giải đáp: ${v('ask')}\n- Thời gian thuận tiện: ${v('time')}\n- Tình trạng: ${v('status')}\n- Bước tiếp theo: ${v('note')}`)};
+let larm=0;$('#lDel').onclick=async()=>{if(Date.now()-larm>3000){larm=Date.now();$('#lDel').textContent='Bấm lần nữa để xóa';setTimeout(()=>$('#lDel').textContent='Xóa',3000);return}try{await del('leads',lsel);openLead(null)}catch(er){fail(er)}};
+
+/* ---------- config ---------- */
+const CK=Object.keys(DEF);
+function renderCfg(){$('#tbName').textContent=CFG.botName||'Bot';if(document.activeElement&&document.activeElement.closest('#cfgF'))return;CK.forEach(k=>$('#c_'+k).value=CFG[k]||'');$('#cfgMeta').textContent=CFG.updatedAt?'Lưu lần cuối: '+fmt(CFG.updatedAt):'';botStat()}
+$('#cfgF').addEventListener('submit',async e=>{e.preventDefault();const c={...CFG};CK.forEach(k=>c[k]=$('#c_'+k).value.trim());try{await putCfg(c);document.activeElement.blur();toast('Đã lưu cài đặt')}catch(er){fail(er)}});
+
+/* ---------- export ---------- */
+const on=k=>KB.filter(x=>x.status==='on'&&(k==='rule'?x.kind==='rule':k==='kb'?x.kind!=='rule':true)).sort(ord);
+function contactText(){const c=CFG;return `THÔNG TIN LIÊN HỆ CHÍNH THỨC\n- Hotline: ${c.hotline}\n- CSKH nhận khách: ${c.cskh}\n- Website: ${c.web}\n- Email: ${c.email}\n- Địa chỉ: ${c.addr}\n- Chuyển người thật khi: ${c.handoff}\n- Khi thiếu thông tin trả lời: "${c.fallback}"`}
+function kbText(part){const rs=part!=='kb'?on('rule'):[],ks=part!=='rule'?on('kb'):[];const grp=a=>{const g={};a.forEach(x=>(g[x.category||'Chung']??=[]).push(x));return Object.entries(g).map(([k,v])=>`## ${k}\n\n`+v.map(x=>`### ${x.question}\n${x.answer}${x.keywords?'\n(Cách hỏi khác: '+x.keywords+')':''}`).join('\n\n')).join('\n\n')};
+ return `# Kiến thức bot ${CFG.botName} – CFC Vietnam\nCập nhật ${today()} · ${rs.length} quy tắc · ${ks.length} mục kiến thức\n\n`+(rs.length?`# PHẦN 1. QUY TẮC (ưu tiên theo thứ tự)\n\n${contactText()}\n\n${grp(rs)}\n\n`:'')+(ks.length?`# PHẦN 2. KIẾN THỨC\n\n${grp(ks)}`:'')}
+function renderExp(){const L={botName:'Tên của bot',selfCall:'Bot tự xưng là',aliases:'Tên gọi khác',role:'Vai trò',tone:'Tính cách',greet:'Lời chào'};
+ $('#cfgOut').innerHTML=Object.entries(L).map(([k,l])=>`<div class="fld"><div><b>${l}</b><button class="sm" data-cc="${k}">Sao chép</button></div><p>${esc(CFG[k])}</p></div>`).join('');$('#pKb').textContent=kbText($('#expPart').value)}
+$('#expPart').onchange=renderExp;$('#cpKb').onclick=()=>copy($('#pKb').textContent);
+$('#cfgOut').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)copy(CFG[b.dataset.cc]||'')});
+const cc=s=>'"'+String(s||'').replace(/"/g,'""')+'"';
+$('#v-exp').addEventListener('click',async e=>{const d=e.target.closest('[data-dl]');if(!d)return;const st=new Date().toISOString().slice(0,10),k=d.dataset.dl;
+ const f={md:['kien-thuc-bot-'+st+'.md',kbText($('#expPart').value)],csv:['kien-thuc-bot-'+st+'.csv','﻿loai,nhom,cau_hoi,cau_tra_loi,tu_khoa\n'+on().map(x=>[KIND[x.kind],x.category,x.question,x.answer,x.keywords].map(cc).join(',')).join('\n')],json:['saoluu-bot-'+st+'.json',JSON.stringify({exported:new Date().toISOString(),config:CFG,kb:KB},null,1)]}[k];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f[1]],{type:'text/plain;charset=utf-8'}));a.download=f[0];document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
+
+/* ---------- chat test ---------- */
+const SAMPLES=['Cho tôi thông tin khóa tài chính bên CFC','Học phí bao nhiêu em?','Công ty có doanh thu mà tháng nào cũng thiếu tiền','Tôi là CEO thì học cấp nào?','Lịch khai giảng khi nào?','Chi phí dịch vụ tư vấn sao em?','Bên em có xuất hóa đơn không?'];
+$('#samples').innerHTML=SAMPLES.map(s=>`<button class="sm" data-s="${esc(s)}">${esc(s)}</button>`).join('');
+$('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){$('#msg').value=b.dataset.s;ask()}});
+function renderChat(){const c=$('#chat');c.innerHTML='';hist.forEach(h=>{const d=document.createElement('div');d.className='msg '+(h.role==='user'?'u':'a')+(h.miss?' miss':'');d.textContent=h.content;c.appendChild(d)});if(!hist.length)c.innerHTML='<div class="empty">Gõ một tin nhắn như khách hàng để bắt đầu.</div>';c.scrollTop=c.scrollHeight}
+$('#reset').onclick=()=>{hist=[];renderChat()};$('#sendF').addEventListener('submit',e=>{e.preventDefault();ask()});
+async function ask(){const q=$('#msg').value.trim();if(!q||busy)return;
+ if(!live){$('#testNote').textContent='Cần đăng nhập để chat thử.';return}
+ busy=true;$('#msg').value='';hist.push({role:'user',content:q});const bot={role:'assistant',content:'…'};hist.push(bot);renderChat();
+ const msgs=[];for(let i=0;i<hist.length-1;i++)msgs.push({role:hist[i].role,content:hist[i].content});
+ try{const r=await api('/api/reply',{messages:msgs,test:true});
+  bot.miss=!!r.miss;bot.content=r.text||'(không có trả lời)';renderChat();
+  if(bot.miss){$('#testNote').textContent='Câu viền đỏ đã được thêm vào Cần xử lý.';refresh()}}
+ catch(er){bot.content=er.status===501?'(Chưa bật chat thử: cần đặt ANTHROPIC_API_KEY trên Vercel)':er.status===429?'(Đang quá tải, thử lại sau ít phút)':'(Lỗi: '+(er&&er.message||'không gọi được')+')';renderChat()}busy=false}
+
+/* ---------- overview ---------- */
+function renderHome(){try{$('#nGroups').textContent=GROUPS.filter(g=>!g.missing).length;$('#nPosts').textContent=POSTS.filter(p=>p.status==='scheduled'||p.status==='sending').length}catch(e){}
+const onN=KB.filter(x=>x.status==='on').length,dr=KB.length-onN,fx=KB.filter(x=>x.flag).length+GAPS.length;
+ $('#kOn').textContent=onN;$('#kDraft').textContent=dr;$('#kFix').textContent=fx;$('#kLead').textContent=LEADS.length;
+ $('#tbOn').textContent=onN+' mục đang dùng';$('#tbFix').hidden=!fx;$('#tbFix').textContent=fx+' cần xử lý';
+ $('#nKb').textContent=KB.filter(x=>x.kind!=='rule').length;$('#nRule').textContent=KB.filter(x=>x.kind==='rule').length;$('#nFix').textContent=fx;$('#nLead').textContent=LEADS.length;
+ const g={};KB.forEach(x=>{const k=x.category||'Chung';g[k]??={on:0,all:0};g[k].all++;if(x.status==='on')g[k].on++});const mx=Math.max(1,...Object.values(g).map(v=>v.all));
+ $('#byCat').innerHTML=Object.entries(g).sort((a,b)=>b[1].all-a[1].all).map(([k,v])=>`<div class="rw"><div><b style="font-weight:500">${esc(k)}</b><div class="meter"><i style="width:${v.all/mx*100}%"></i></div></div><span class="hint" style="white-space:nowrap">${v.on}/${v.all} đang dùng</span></div>`).join('')||'<div class="empty">Chưa có dữ liệu.</div>';
+ const t=[];if(KB.filter(x=>x.flag).length)t.push(['Xử lý '+KB.filter(x=>x.flag).length+' mục mâu thuẫn / bản cũ','fix']);if(GAPS.length)t.push([GAPS.length+' câu bot chưa trả lời được','fix']);
+ const nl=LEADS.filter(l=>l.status===LST[0]).length;if(nl)t.push([nl+' khách đồng ý liên hệ, chưa chuyển CSKH','leads']);t.push(['Chat thử vài câu khách hay hỏi','test'],['Xuất nội dung mới sang bot','exp']);
+ $('#todo').innerHTML=t.map(([s,v])=>`<div class="rw"><span>${esc(s)}</span><button class="sm" data-go="${v}">Mở</button></div>`).join('')}
+$('#todo').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+
+function renderAll(){renderExtra();renderHome();renderCfg();renderFix();renderLeads();if(!$('#v-kb').hidden){renderCats();renderList()}if(!$('#v-exp').hidden)renderExp();showSeed()}
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})},1000);
+renderAll();let v0='home';try{v0=localStorage.getItem('zkb2_view')||'home'}catch(e){}go(v0);
+
+/* ---------- shared db ---------- */
+const mode=m=>{$('#mode').hidden=!m;$('#mode').textContent=m||''};
+function askKey(msg){$('#loginMsg').textContent=msg||'';$('#login').hidden=false;setTimeout(()=>$('#pw').focus(),50)}
+async function refresh(){if(!KEY)return;try{applyRemote(await api('/api/data'))}catch(e){if(e.message!=='Cần đăng nhập')mode('Không tải được dữ liệu: '+e.message)}}
+$('#loginF').addEventListener('submit',async e=>{e.preventDefault();KEY=$('#pw').value;try{applyRemote(await api('/api/data'));localStorage.setItem('zkb2_key',KEY);$('#login').hidden=true;$('#pw').value=''}catch(er){if(er.message!=='Cần đăng nhập')$('#loginMsg').textContent=er.message}});
+$('#logout').onclick=()=>{KEY='';try{localStorage.removeItem('zkb2_key')}catch(e){}live=false;KB=[];GAPS=[];LEADS=[];GROUPS=[];POSTS=[];BDAYS=[];renderAll();askKey()};
+if(KEY)refresh();else askKey();
+setInterval(()=>{if(live&&!document.hidden&&!document.activeElement.closest('form'))refresh()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live)refresh()});
+/* ======================= ZALO: nhóm, bài đăng, hoạt náo, nhật ký ======================= */
+const PST={draft:['Nháp',''],scheduled:['Chờ đăng','off'],sending:['Đang đăng','off'],done:['Đã xong','g'],partial:['Một phần lỗi','r'],failed:['Lỗi','r']};
+const ZST={off:['off','Chưa đăng nhập Zalo'],qr:['mid','Đang chờ quét mã QR'],connecting:['mid','Đang kết nối…'],reconnecting:['mid','Mất kết nối, đang nối lại…'],online:['on','Đang kết nối Zalo']};
+const gsorted=()=>GROUPS.filter(g=>!g.missing).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+let GSEL=new Set(),P={id:null,images:[],gids:new Set()};const IMGC={};
+async function imgUrl(id){if(IMGC[id])return IMGC[id];const r=await fetch('/api/img?id='+encodeURIComponent(id),{headers:{'x-app-key':KEY}});if(!r.ok)return '';return IMGC[id]=URL.createObjectURL(await r.blob())}
+function hydrate(root){(root||document).querySelectorAll('img[data-iid]').forEach(async im=>{if(im.src)return;im.src=await imgUrl(im.dataset.iid)})}
+async function shrink(file){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Không đọc được ảnh'));i.src=url});
+ const s=Math.min(1,1600/Math.max(img.width,img.height)),w=Math.round(img.width*s),h=Math.round(img.height*s),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);return{data:c.toDataURL('image/jpeg',.85),w,h}}
+const toLocal=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
+
+/* ---- trạng thái Zalo ---- */
+async function refreshStatus(){if(!KEY||document.hidden)return;try{ST=await api('/api/status');renderZalo()}catch(e){}}
+function botStat(){const z=ST&&ST.zalo;const d=z?ZST[z.status]:null;const n=(CFG.adminIds||[]).length;const on=z&&z.status==='online';
+ if($('#botStat'))$('#botStat').textContent=(d?d[1]+(z.me?' ('+z.me+')':''):'Đang kiểm tra…')+' · '+n+' người được dạy bot qua Zalo';
+ $('#tbBot').textContent=on?(CFG.botOn==='off'?'Bot: tắt trả lời khách':'Zalo: đang chạy'):'Zalo: '+(d?d[1].toLowerCase():'…');$('#tbBot').className='chip'+(on&&CFG.botOn!=='off'?' g':' r')}
+function renderZalo(){const z=ST&&ST.zalo;if(!z)return;const d=ZST[z.status]||ZST.off;
+ $('#zStat').innerHTML='<span class="zdot '+d[0]+'"></span>'+esc(d[1])+(z.me?' – '+esc(z.me):'');
+ $('#zSub').textContent=z.status==='online'?'Đăng nhập từ '+fmt(z.since)+'. Máy chủ chạy liên tục, không cần mở máy tính của bạn.':(z.error?'Lỗi gần nhất: '+z.error:'Bấm “Đăng nhập bằng mã QR”, rồi quét bằng Zalo của số hotline.');
+ const showQr=z.status==='qr';$('#zQrBox').hidden=!showQr;if(showQr){if(z.qr)$('#zQr').src='data:image/png;base64,'+z.qr;$('#zQrNote').textContent=z.scanned?('Đã quét bởi '+z.scanned+' – bấm Xác nhận đăng nhập trên điện thoại.'):'Mở Zalo trên điện thoại của SỐ HOTLINE → biểu tượng quét QR → quét mã này → bấm Xác nhận.'}
+ $('#zLogin').hidden=z.status==='online'||z.status==='qr';$('#zCancel').hidden=z.status!=='qr';$('#zRe').hidden=!(z.hasSession&&(z.status==='off'||z.status==='reconnecting'));
+ $('#zSync').disabled=z.status!=='online';$('#zOut').hidden=!(z.hasSession||z.status==='online');
+ botStat();renderHomeZ()}
+function renderHomeZ(){if(!ST)return;const g=ST.groups;$('#kGroups').textContent=g.total;$('#kPost').textContent=g.post;$('#kVibe').textContent=g.vibe;$('#kQueue').textContent=ST.queue}
+$('#zLogin').onclick=async()=>{try{ST=await api('/api/zalo',{action:'login'});renderZalo();setTimeout(refreshStatus,1500)}catch(e){fail(e)}};
+$('#zCancel').onclick=async()=>{try{ST=await api('/api/zalo',{action:'cancel'});renderZalo()}catch(e){fail(e)}};
+$('#zRe').onclick=async()=>{try{ST=await api('/api/zalo',{action:'reconnect'});renderZalo();toast('Đang nối lại…')}catch(e){fail(e)}};
+$('#zOut').onclick=async()=>{if(!confirm('Đăng xuất Zalo khỏi máy chủ? Bot sẽ ngừng trả lời và đăng bài cho tới khi quét QR lại.'))return;try{ST=await api('/api/zalo',{action:'logout'});renderZalo()}catch(e){fail(e)}};
+async function doSync(btn){btn.disabled=true;try{const r=await api('/api/zalo',{action:'sync'});applyRemote(r);ST=r;toast('Đã đồng bộ '+r.result.total+' nhóm'+(r.result.added?', mới '+r.result.added:''))}catch(e){fail(e)}btn.disabled=false}
+$('#zSync').onclick=()=>doSync($('#zSync'));$('#gSync').onclick=()=>doSync($('#gSync'));
+function renderAdm(){const rq=ADMREQ.filter(r=>!(CFG.adminIds||[]).includes(r.uid));
+ $('#admReq').innerHTML=rq.map(r=>`<div class="banner"><b>${esc(r.name||'Ai đó')}</b> (uid ${esc(r.uid)}) xin làm người dạy bot.<div class="acts"><button class="sm pri" data-ap="${esc(r.uid)}">Duyệt</button><button class="sm" data-ad="${esc(r.uid)}">Bỏ qua</button></div></div>`).join('');
+ $('#admList').innerHTML=(CFG.adminIds||[]).map(u=>`<div class="rw"><span>uid ${esc(u)}</span><button class="sm dan" data-ar="${esc(u)}">Gỡ</button></div>`).join('')||'<p class="hint">Chưa có ai.</p>'}
+$('#v-zalo').addEventListener('click',async e=>{const b=e.target.closest('[data-ap],[data-ad],[data-ar]');if(!b)return;try{
+ if(b.dataset.ap)applyRemote(await api('/api/data',{op:'admin',uid:b.dataset.ap}));else if(b.dataset.ad)applyRemote(await api('/api/data',{op:'adminDismiss',uid:b.dataset.ad}));else if(confirm('Gỡ quyền người này?'))applyRemote(await api('/api/data',{op:'admin',uid:b.dataset.ar,remove:true}))}catch(er){fail(er)}});
+$('#admF').addEventListener('submit',async e=>{e.preventDefault();try{applyRemote(await api('/api/data',{op:'admin',uid:$('#admUid').value.trim()}));$('#admUid').value='';toast('Đã thêm')}catch(er){fail(er)}});
+$('#impOld').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const d=j.kb||j.cfg?j:j.data||j;applyRemote(await api('/api/data',{op:'import',data:d}));$('#impOldMsg').textContent='Đã nhập, hiện có '+KB.length+' mục kiến thức.';toast('Đã nhập dữ liệu')}catch(er){$('#impOldMsg').textContent='Không nhập được: '+er.message}e.target.value=''};
+$('#dlAll').onclick=async()=>{try{const j=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(j)],{type:'application/json'}));a.download='zalo-agent-'+new Date().toISOString().slice(0,10)+'.json';a.click()}catch(e){fail(e)}};
+
+/* ---- nhóm ---- */
+function gFiltered(){const q=norm($('#gq').value),k=$('#gKind').value,f=$('#gFlag').value;
+ return gsorted().filter(g=>(!q||norm(g.name).includes(q))&&(!k||g.kind===k)&&(!f||(f==='post'?g.allowPost==='on':f==='vibe'?g.vibe==='on':g.replyTag==='off')))}
+function renderGroups(){const gs=gFiltered();$('#gEmpty').hidden=GROUPS.length>0;
+ $('#gBody').innerHTML=gs.map(g=>`<tr><td><input type="checkbox" data-g="${esc(g.id)}" ${GSEL.has(g.id)?'checked':''} style="width:auto" aria-label="Chọn"></td><td><b>${esc(g.name)}</b></td><td>${g.total||''}</td>
+ <td><select data-gk="${esc(g.id)}" aria-label="Loại"><option value="khach"${g.kind==='khach'?' selected':''}>Khách hàng</option><option value="noibo"${g.kind==='noibo'?' selected':''}>Nội bộ</option></select></td>
+ ${['replyTag','allowPost','vibe'].map(f=>`<td><label class="tog" style="margin:0"><input type="checkbox" data-gt="${f}" data-id="${esc(g.id)}" ${g[f]==='on'?'checked':''} aria-label="${f}"> ${g[f]==='on'?'Bật':'Tắt'}</label></td>`).join('')}</tr>`).join('');
+ $('#gSel').textContent=GSEL.size?'Đã chọn '+GSEL.size+' nhóm':'Chưa chọn nhóm nào (đang hiện '+gs.length+'/'+gsorted().length+')';
+ $('#gAll').checked=gs.length>0&&gs.every(g=>GSEL.has(g.id))}
+['gq','gKind','gFlag'].forEach(i=>$('#'+i).addEventListener('input',renderGroups));
+$('#gAll').onchange=e=>{gFiltered().forEach(g=>e.target.checked?GSEL.add(g.id):GSEL.delete(g.id));renderGroups()};
+function bValFill(){const k=$('#bField').value;$('#bVal').innerHTML=k==='kind'?'<option value="khach">Khách hàng</option><option value="noibo">Nội bộ</option>':'<option value="on">Bật</option><option value="off">Tắt</option>'}
+$('#bField').onchange=bValFill;bValFill();
+$('#gBody').addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.g){t.checked?GSEL.add(t.dataset.g):GSEL.delete(t.dataset.g);renderGroups();return}
+ const id=t.dataset.id||t.dataset.gk,f=t.dataset.gt||'kind',v=t.dataset.gt?(t.checked?'on':'off'):t.value;if(!id)return;
+ const g=GROUPS.find(x=>x.id===id);if(g)g[f]=v;try{await api('/api/data',{op:'group',id,patch:{[f]:v}});renderGroups();refreshStatus()}catch(er){fail(er);refresh()}});
+$('#bGo').onclick=async()=>{if(!GSEL.size)return toast('Hãy tích chọn nhóm trước');const f=$('#bField').value,v=$('#bVal').value;
+ if(!confirm('Đặt “'+$('#bField').selectedOptions[0].text+'” = '+$('#bVal').selectedOptions[0].text+' cho '+GSEL.size+' nhóm?'))return;
+ try{applyRemote(await api('/api/data',{op:'groupBulk',ids:[...GSEL],patch:{[f]:v}}));toast('Đã áp dụng');refreshStatus()}catch(e){fail(e)}};
+
+/* ---- bài đăng ---- */
+function renderPList(){const st=$('#pSt').value;const l=POSTS.filter(p=>!st||p.status===st);
+ $('#pList').innerHTML=l.length?l.map(p=>{const s=PST[p.status]||['',''],ok=(p.targets||[]).filter(t=>t.status==='sent').length,n=(p.targets||[]).length;
+  return `<button class="item" data-p="${esc(p.id)}" aria-current="${P.id===p.id}"><b>${esc(p.title)}</b><span class="tag ${s[1]}">${s[0]}</span>${n?`<span class="tag">${ok}/${n} nhóm</span>`:''}${p.images&&p.images.length?`<span class="tag">${p.images.length} ảnh</span>`:''}${p.when&&p.status!=='draft'?`<span class="tag">${fmt(p.when)}</span>`:''}<p>${esc(p.text)}</p></button>`}).join(''):'<div class="empty">Chưa có bài nào. Bấm “+ Bài mới”.</div>'}
+$('#pSt').onchange=renderPList;
+$('#pList').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPost(POSTS.find(p=>p.id===b.dataset.p))});
+function renderPImgs(){$('#pImgs').innerHTML=P.images.map((im,i)=>`<div class="th"><img data-iid="${esc(im.id)}" alt="Ảnh ${i+1}"><button type="button" data-ri="${i}" aria-label="Bỏ ảnh">×</button></div>`).join('');hydrate($('#pImgs'))}
+function renderPGroups(){const q=norm($('#pGq').value);const gs=gsorted().filter(g=>g.allowPost==='on'||P.gids.has(g.id));
+ $('#pGroups').innerHTML=gs.filter(g=>!q||norm(g.name).includes(q)).map(g=>`<label><input type="checkbox" data-pg="${esc(g.id)}" ${P.gids.has(g.id)?'checked':''}> ${esc(g.name)}${g.allowPost!=='on'?' <small>(chưa bật cho đăng)</small>':''}</label>`).join('')||'<p class="hint" style="padding:8px">Chưa có nhóm nào được bật “Cho đăng bài”. Vào mục Nhóm Zalo để bật.</p>';
+ $('#pGCount').textContent='– đã chọn '+P.gids.size;$('#pGHint').textContent=P.gids.size?'Ước tính đăng xong sau '+Math.ceil(P.gids.size*(Number(CFG.postGapMin||25)+Number(CFG.postGapMax||60))/2/60)+' phút.':''}
+$('#pGroups').addEventListener('change',e=>{const g=e.target.dataset.pg;if(!g)return;e.target.checked?P.gids.add(g):P.gids.delete(g);$('#pGCount').textContent='– đã chọn '+P.gids.size});
+$('#pGq').addEventListener('input',renderPGroups);
+$('#pAllK').onclick=()=>{GROUPS.filter(g=>!g.missing&&g.allowPost==='on'&&g.kind==='khach').forEach(g=>P.gids.add(g.id));renderPGroups()};
+$('#pAllP').onclick=()=>{GROUPS.filter(g=>!g.missing&&g.allowPost==='on').forEach(g=>P.gids.add(g.id));renderPGroups()};
+$('#pNone').onclick=()=>{P.gids.clear();renderPGroups()};
+$('#pWhen').onchange=()=>{$('#pAt').hidden=$('#pWhen').value!=='at';if(!$('#pAt').hidden&&!$('#pAt').value)$('#pAt').value=toLocal(Date.now()+3600e3)};
+function openPost(p){P={id:p?p.id:null,images:p?[...(p.images||[])]:[],gids:new Set(p?(p.gids&&p.gids.length?p.gids:(p.targets||[]).map(t=>t.gid)):[])};
+ $('#pT').textContent=p?'Sửa bài':'Bài mới';$('#pTitle').value=p?p.title:'';$('#pText').value=p?p.text:'';$('#pBrief').value='';
+ const locked=p&&(p.status==='sending'||p.status==='done');
+ $('#pWhen').value=p&&p.status==='scheduled'&&p.when>Date.now()+60e3?'at':'now';$('#pAt').hidden=$('#pWhen').value!=='at';$('#pAt').value=p&&p.when>Date.now()?toLocal(p.when):'';
+ $('#pGo').hidden=!!locked;$('#pDraft').hidden=!!locked;$('#pCopy').hidden=!p;$('#pDel').hidden=!p;$('#pCancel').hidden=!(p&&(p.status==='scheduled'||p.status==='sending'));
+ $('#pRetry').hidden=!(p&&(p.targets||[]).some(t=>t.status==='error'));
+ $('#pMeta').textContent=p?(PST[p.status]||['',''])[0]+(p.when&&p.status!=='draft'?' · '+fmt(p.when):''):'';
+ $('#pTargets').innerHTML=p&&p.targets&&p.targets.length&&p.status!=='draft'?'<div class="rows" style="margin-top:10px">'+p.targets.map(t=>`<div class="rw"><span>${esc(t.name)}${t.error?'<br><small style="color:var(--coral)">'+esc(t.error)+'</small>':''}</span><span class="tag ${t.status==='sent'?'g':t.status==='error'?'r':'off'}">${t.status==='sent'?'Đã gửi '+fmt(t.at):t.status==='error'?'Lỗi':'Chờ'}</span></div>`).join('')+'</div>':'';
+ renderPImgs();renderPGroups();renderPList()}
+$('#pNew').onclick=()=>openPost(null);
+$('#pFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){if(P.images.length>=9){toast('Tối đa 9 ảnh');break}
+ try{toast('Đang tải ảnh…');const s=await shrink(f);const r=await api('/api/upload',{data:s.data});P.images.push({id:r.id,w:s.w,h:s.h});renderPImgs()}catch(er){fail(er)}}};
+$('#pImgs').addEventListener('click',e=>{const b=e.target.closest('[data-ri]');if(!b)return;P.images.splice(+b.dataset.ri,1);renderPImgs()});
+$('#pAi').onclick=async()=>{const brief=$('#pBrief').value.trim()||($('#pText').value.trim()?'Viết lại cho hay hơn, giữ ý chính: '+$('#pText').value.trim():'');if(!brief)return toast('Nhập yêu cầu cho AI trước');
+ $('#pAi').disabled=true;$('#pAi').textContent='Đang soạn…';try{const r=await api('/api/gen',{kind:'post',brief});$('#pText').value=r.text;if(!$('#pTitle').value)$('#pTitle').value=r.text.split('\n')[0].slice(0,60)}catch(e){fail(e)}$('#pAi').disabled=false;$('#pAi').textContent='AI soạn / viết lại giúp'};
+async function savePost(action){const text=$('#pText').value.trim();let when=0;
+ if(action==='schedule'){if(!P.gids.size)return toast('Chọn ít nhất một nhóm');
+  if($('#pWhen').value==='at'){when=new Date($('#pAt').value).getTime();if(!when)return toast('Chọn giờ hẹn');if(when<Date.now()-60e3)return toast('Giờ hẹn đã qua')}
+  if(!confirm((when?'Hẹn giờ ':'Đăng NGAY ')+'bài này vào '+P.gids.size+' nhóm'+(P.images.length?' (kèm '+P.images.length+' ảnh)':'')+'?'))return}
+ try{const before=new Set(POSTS.map(p=>p.id));
+  applyRemote(await api('/api/post',{op:'save',id:P.id,title:$('#pTitle').value,text,images:P.images,gids:[...P.gids],action,when}));
+  const mine=POSTS.find(p=>p.id===P.id)||POSTS.find(p=>!before.has(p.id))||POSTS[0];openPost(mine);toast(action==='schedule'?'Đã đưa vào hàng đợi đăng':'Đã lưu nháp');refreshStatus()}catch(e){fail(e)}}
+$('#pF').addEventListener('submit',e=>{e.preventDefault();savePost('schedule')});$('#pDraft').onclick=()=>savePost('draft');
+const pop=async o=>{try{const id=P.id;applyRemote(await api('/api/post',{id,...o}));openPost(o.op==='copy'?POSTS[0]:o.op==='delete'?null:POSTS.find(x=>x.id===id));refreshStatus()}catch(e){fail(e)}};
+$('#pCopy').onclick=()=>pop({op:'copy'});$('#pCancel').onclick=()=>pop({op:'cancel'});$('#pRetry').onclick=()=>pop({op:'retry'});$('#pDel').onclick=()=>{if(confirm('Xóa bài này?'))pop({op:'delete'})};
+$('#pCfg').onclick=async()=>{try{await saveCfgDom();toast('Đã lưu nhịp đăng')}catch(e){fail(e)}};
+
+/* ---- hoạt náo + sinh nhật ---- */
+async function saveCfgDom(){const c={...CFG};CK.forEach(k=>{const el=$('#c_'+k);if(el)c[k]=el.value.trim()});await putCfg(c)}
+$('#vibeF').addEventListener('submit',async e=>{e.preventDefault();try{await saveCfgDom();document.activeElement.blur();toast('Đã lưu cài đặt hoạt náo')}catch(er){fail(er)}});
+$('#vibeF').addEventListener('click',async e=>{const b=e.target.closest('[data-vt]');if(!b)return;b.disabled=true;$('#vOut').hidden=false;$('#vOut').textContent='Đang viết…';
+ try{const r=await api('/api/gen',{kind:'vibe',sub:b.dataset.vt,message:'Em vừa chốt xong hợp đồng 200 triệu với khách mới ạ!'});$('#vOut').textContent=r.skip?'(AI thấy không cần nói gì)':r.text}catch(er){$('#vOut').textContent='Lỗi: '+er.message}b.disabled=false});
+function renderVibe(){const vg=gsorted().filter(g=>g.vibe==='on');const cur=$('#bdGroup').value;
+ $('#bdGroup').innerHTML='<option value="">Tất cả nhóm hoạt náo</option>'+vg.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');$('#bdGroup').value=cur;
+ const l=[...BDAYS].sort((a,b)=>a.month-b.month||a.day-b.day);const gn=id=>(GROUPS.find(g=>g.id===id)||{}).name||'';
+ $('#bdList').innerHTML=(vg.length?'':'<div class="banner">Chưa nhóm nào bật “Hoạt náo”. Vào mục Nhóm Zalo, bật cho nhóm FCER Relax.</div>')+(l.map(b=>`<div class="rw"><span><b>${esc(b.name)}</b> · ${b.day}/${b.month}${b.uid?' <span class="tag g">tag được</span>':''}<br><small class="hint">${b.gid?esc(gn(b.gid)):'Mọi nhóm hoạt náo'}</small></span><button class="sm dan" data-bd="${esc(b.id)}">Xóa</button></div>`).join('')||'<p class="hint">Chưa có sinh nhật nào.</p>')}
+async function loadMems(){const g=$('#bdGroup').value;$('#bdMem').innerHTML='<option value="">— hoặc tự gõ tên —</option>';if(!g)return;try{const m=await api('/api/members?gid='+encodeURIComponent(g));
+ $('#bdMem').innerHTML+=m.map(x=>`<option value="${esc(x.uid)}">${esc(x.name)}</option>`).join('')}catch(e){}}
+$('#bdGroup').onchange=loadMems;$('#bdMem').onchange=()=>{const o=$('#bdMem').selectedOptions[0];if($('#bdMem').value)$('#bdName').value=o.text};
+$('#bdNames').onclick=async e=>{e.target.disabled=true;try{await api('/api/zalo',{action:'names'});await loadMems();toast('Đã tải tên thành viên')}catch(er){fail(er)}e.target.disabled=false};
+$('#bdF').addEventListener('submit',async e=>{e.preventDefault();const id='b'+uid();try{await put('bdays',{id,name:$('#bdName').value.trim(),day:+$('#bdDay').value,month:+$('#bdMonth').value,gid:$('#bdGroup').value,uid:$('#bdMem').value});$('#bdName').value='';$('#bdDay').value='';$('#bdMonth').value='';$('#bdMem').value='';toast('Đã thêm sinh nhật')}catch(er){fail(er)}});
+$('#bdList').addEventListener('click',async e=>{const b=e.target.closest('[data-bd]');if(b&&confirm('Xóa sinh nhật này?'))try{await del('bdays',b.dataset.bd)}catch(er){fail(er)}});
+
+/* ---- nhật ký ---- */
+const LGI={post:'📣',vibe:'🎉',nhom:'💬',khach:'🙋',loi:'⚠️',zalo:'🔌'};
+async function loadLog(){try{const t=$('#lgType').value;const l=(await api('/api/events')).filter(x=>!t||x.type===t);$('#lgList').innerHTML=l.map(x=>`<div class="rw"><span>${LGI[x.type]||'•'} ${esc(x.text)}</span><small class="hint">${fmt(x.at)}</small></div>`).join('')||'<div class="empty">Chưa có hoạt động nào.</div>'}catch(e){}}
+$('#lgRe').onclick=loadLog;$('#lgType').onchange=loadLog;
+
+/* ---- móc vào app ---- */
+function goExtra(v){if(v==='zalo'){renderAdm();refreshStatus()}if(v==='groups')renderGroups();if(v==='posts'){if(!$('#pF').dataset.init){$('#pF').dataset.init=1;openPost(null)}renderPList();renderPGroups()}if(v==='vibe')renderVibe();if(v==='log')loadLog()}
+function renderExtra(){renderAdm();if(!$('#v-groups').hidden)renderGroups();if(!$('#v-posts').hidden){renderPList();if(!P.id)renderPGroups()}if(!$('#v-vibe').hidden&&!document.activeElement.closest('#bdF'))renderVibe();botStat()}
+setInterval(refreshStatus,5000);setTimeout(refreshStatus,800);
+setInterval(()=>{if(!$('#v-posts').hidden&&POSTS.some(p=>p.status==='sending'||p.status==='scheduled')&&!document.activeElement.closest('form'))refresh()},8000);
+
+}
+</script>
+</body>
+</html>
