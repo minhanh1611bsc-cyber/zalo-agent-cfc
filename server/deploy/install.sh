@@ -70,8 +70,10 @@ fi
 printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:3000\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
 systemctl reload caddy 2>/dev/null || systemctl restart caddy
 
-echo "==> Tường lửa: chỉ mở SSH, HTTP, HTTPS"
-ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null
+echo "==> Tường lửa: chỉ mở SSH (cổng hiện tại), HTTP, HTTPS"
+SSHP=$(sshd -T 2>/dev/null | awk '/^port /{print $2}' | head -1); SSHP=${SSHP:-22}
+for p in 22 "$SSHP" $(echo "${SSH_CONNECTION:-}" | awk '{print $4}'); do [ -n "$p" ] && ufw allow "$p/tcp" >/dev/null; done
+ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null
 
 sleep 2
 systemctl is-active --quiet zalo-agent && echo "XONG. Mở: https://$DOMAIN  (đăng nhập bằng mật khẩu vừa đặt, rồi vào 'Kết nối Zalo' quét mã QR)" || { echo "Dịch vụ chưa chạy, xem: journalctl -u zalo-agent -n 50"; exit 1; }
