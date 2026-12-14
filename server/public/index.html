@@ -299,7 +299,9 @@ td select{width:auto;min-height:36px;padding:4px 8px}
      <div><label for="c_vibeBirthday">Chúc mừng sinh nhật</label><select id="c_vibeBirthday"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeBirthdayTime">Giờ chúc sinh nhật</label><input id="c_vibeBirthdayTime" type="time"></div></div>
      <div class="sec">Phản ứng với tin trong nhóm</div>
      <div class="row2"><div><label for="c_vibeCongrats">Chúc mừng khi ai đó có tin vui (chốt đơn, doanh số…), dù có tag hay không</label><select id="c_vibeCongrats"><option value="on">Bật</option><option value="off">Tắt</option></select></div><div><label for="c_vibeWelcome">Chào thành viên mới vào nhóm</label><select id="c_vibeWelcome"><option value="on">Bật</option><option value="off">Tắt</option></select></div></div>
-     <label for="c_vibeChatPct">Thỉnh thoảng góp vui vào câu chuyện (% số tin, 0 = không)</label><input id="c_vibeChatPct" type="number" min="0" max="100">
+     <div class="row2"><div><label for="c_vibeChatPct">Tự góp vui/hùa theo khi mọi người nói chuyện, KHÔNG cần tag (% số tin, 0 = không)</label><input id="c_vibeChatPct" type="number" min="0" max="100"></div><div><label for="c_vibeEvtChatPct">Khi đang có sự kiện chung: % góp vui</label><input id="c_vibeEvtChatPct" type="number" min="0" max="100"></div><div><label for="c_vibeChatGapMin">Giữa hai lần góp vui cách nhau tối thiểu (phút)</label><input id="c_vibeChatGapMin" type="number" min="1" max="120"></div></div>
+     <div class="sec">Sự kiện chung (thêm ở khung “Sự kiện chung” bên dưới)</div>
+     <div class="row2"><div><label for="c_vibeEvtAmTime">Giờ nhắc sự kiện buổi sáng</label><input id="c_vibeEvtAmTime" type="time"></div><div><label for="c_vibeEvtPmTime">Giờ nhắc sự kiện buổi chiều</label><input id="c_vibeEvtPmTime" type="time"></div></div>
      <div class="sec">Giới hạn cho tự nhiên</div>
      <div class="row2"><div><label for="c_vibeMaxPerDay">Tối đa số tin chủ động mỗi nhóm mỗi ngày</label><input id="c_vibeMaxPerDay" type="number" min="1" max="50"></div><div><label for="c_vibeMinGapMin">Cách nhau tối thiểu (phút)</label><input id="c_vibeMinGapMin" type="number" min="1" max="240"></div><div><label for="c_vibeQuietFrom">Giờ yên tĩnh: từ</label><input id="c_vibeQuietFrom" type="time"></div><div><label for="c_vibeQuietTo">đến</label><input id="c_vibeQuietTo" type="time"></div></div>
      <label for="c_vibeStyle">Ghi chú giọng điệu riêng cho nhóm nội bộ <small>– ví dụ: hay đùa, gọi nhau là “cả nhà”, xưng “em”…</small></label><textarea id="c_vibeStyle" rows="3"></textarea>
@@ -308,6 +310,14 @@ td select{width:auto;min-height:36px;padding:4px 8px}
      <div class="acts" style="margin-top:6px"><button type="button" class="sm" data-vt="morning">Câu chào sáng</button><button type="button" class="sm" data-vt="evening">Câu chúc tối</button><button type="button" class="sm" data-vt="birthday">Chúc sinh nhật</button><button type="button" class="sm" data-vt="congrats">Chúc mừng doanh số</button></div>
      <pre id="vOut" hidden></pre>
     </form>
+    <div class="card">
+     <h2>Sự kiện chung</h2><p class="hint">Trong khoảng ngày bạn chọn, bot nhắc cả nhóm <b>2 lần mỗi ngày (sáng và chiều)</b>, và hay chủ động góp vui hơn dù không được tag. Chỉ dùng đúng thông tin bạn ghi, không tự bịa giờ giấc hay địa điểm.</p>
+     <form id="evF"><div class="row2"><div><label for="evTitle">Tên sự kiện</label><input id="evTitle" required placeholder="Ví dụ: Workshop tháng 12, thi đua doanh số"></div><div><label for="evGroup">Nhóm</label><select id="evGroup"></select></div>
+      <div><label for="evFrom">Từ ngày</label><input id="evFrom" type="date" required></div><div><label for="evTo">Đến ngày</label><input id="evTo" type="date" required></div></div>
+      <label for="evInfo">Thông tin cần nhắc <small>(giờ, địa điểm, việc cần chuẩn bị, mục tiêu…)</small></label><textarea id="evInfo" rows="3"></textarea>
+      <div class="acts"><button class="pri">Thêm sự kiện</button></div></form>
+     <div class="rows" id="evList" style="margin-top:12px"></div>
+    </div>
     <div class="card">
      <h2>Sinh nhật thành viên</h2><p class="hint">Đến ngày, bot tự chúc và tag người đó (nếu chọn từ danh sách thành viên nhóm).</p>
      <form id="bdF"><div class="row2"><div><label for="bdGroup">Nhóm</label><select id="bdGroup"></select></div><div><label for="bdMem">Chọn thành viên nhóm <small>(để tag đúng người)</small></label><select id="bdMem"><option value="">— hoặc tự gõ tên —</option></select></div>
@@ -344,19 +354,19 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Đã sao chép')}catch(e){toast('Trình duyệt chặn sao chép – bôi đen rồi Ctrl+C')}};
 const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch bản',rule:'Quy tắc'};
 const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
-const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'0',vibeMaxPerDay:'8',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
+const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'30',vibeChatGapMin:'4',vibeEvtAmTime:'09:00',vibeEvtPmTime:'16:30',vibeEvtChatPct:'60',vibeMaxPerDay:'14',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
 const DEF={...OPSDEF,botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2',groupReply:'on'};
-let GROUPS=[],POSTS=[],BDAYS=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
+let GROUPS=[],POSTS=[],BDAYS=[],OCC=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
 
 /* ---------- storage ---------- */
 const LS={get(k){try{return JSON.parse(localStorage.getItem('zkb2_'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('zkb2_'+k,JSON.stringify(v))}catch(e){}}};
 function localLoad(){KB=LS.get('kb')||[];GAPS=LS.get('gaps')||[];LEADS=LS.get('leads')||[];CFG={...DEF,...(LS.get('cfg')||{})};gotKb=true;renderAll()}
-const arr={kb:()=>KB,gaps:()=>GAPS,leads:()=>LEADS,bdays:()=>BDAYS};
+const arr={kb:()=>KB,gaps:()=>GAPS,leads:()=>LEADS,bdays:()=>BDAYS,occ:()=>OCC};
 let KEY='';try{KEY=localStorage.getItem('zkb2_key')||''}catch(e){}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-app-key':KEY},body:body?JSON.stringify(body):undefined});
  if(r.status===401){askKey('Mật khẩu không đúng hoặc đã đổi.');throw new Error('Cần đăng nhập')}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('Lỗi '+r.status)),{status:r.status});return j}
-function applyRemote(j){GROUPS=j.groups||GROUPS;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
+function applyRemote(j){GROUPS=j.groups||GROUPS;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;OCC=j.occ||OCC;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
 async function put(col,it){it.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'put',col,item:it}));const a=arr[col]();const i=a.findIndex(x=>x.id===it.id);i<0?a.unshift(it):a[i]=it;LS.set(col,a);renderAll()}
 async function del(col,id){if(live)return applyRemote(await api('/api/data',{op:'del',col,id}));const a=arr[col]();a.splice(a.findIndex(x=>x.id===id),1);LS.set(col,a);renderAll()}
 async function putCfg(c){c.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'cfg',cfg:c}));CFG=c;LS.set('cfg',c);renderAll()}
@@ -490,7 +500,7 @@ const mode=m=>{$('#mode').hidden=!m;$('#mode').textContent=m||''};
 function askKey(msg){$('#loginMsg').textContent=msg||'';$('#login').hidden=false;setTimeout(()=>$('#pw').focus(),50)}
 async function refresh(){if(!KEY)return;try{applyRemote(await api('/api/data'))}catch(e){if(e.message!=='Cần đăng nhập')mode('Không tải được dữ liệu: '+e.message)}}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();KEY=$('#pw').value;try{applyRemote(await api('/api/data'));localStorage.setItem('zkb2_key',KEY);$('#login').hidden=true;$('#pw').value=''}catch(er){if(er.message!=='Cần đăng nhập')$('#loginMsg').textContent=er.message}});
-$('#logout').onclick=()=>{KEY='';try{localStorage.removeItem('zkb2_key')}catch(e){}live=false;KB=[];GAPS=[];LEADS=[];GROUPS=[];POSTS=[];BDAYS=[];renderAll();askKey()};
+$('#logout').onclick=()=>{KEY='';try{localStorage.removeItem('zkb2_key')}catch(e){}live=false;KB=[];GAPS=[];LEADS=[];GROUPS=[];POSTS=[];BDAYS=[];OCC=[];renderAll();askKey()};
 if(KEY)refresh();else askKey();
 setInterval(()=>{if(live&&!document.hidden&&!document.activeElement.closest('form'))refresh()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live)refresh()});
@@ -604,6 +614,8 @@ $('#vibeF').addEventListener('click',async e=>{const b=e.target.closest('[data-v
  try{const r=await api('/api/gen',{kind:'vibe',sub:b.dataset.vt,message:'Em vừa chốt xong hợp đồng 200 triệu với khách mới ạ!'});$('#vOut').textContent=r.skip?'(AI thấy không cần nói gì)':r.text}catch(er){$('#vOut').textContent='Lỗi: '+er.message}b.disabled=false});
 function renderVibe(){const vg=gsorted().filter(g=>g.vibe==='on');const cur=$('#bdGroup').value;
  $('#bdGroup').innerHTML='<option value="">Tất cả nhóm hoạt náo</option>'+vg.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');$('#bdGroup').value=cur;
+ const ecur=$('#evGroup').value;$('#evGroup').innerHTML='<option value="">Tất cả nhóm hoạt náo</option>'+vg.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');$('#evGroup').value=ecur;
+ $('#evList').innerHTML=([...OCC].sort((a,b)=>(a.from||'').localeCompare(b.from||'')).map(e=>{const td=new Date(Date.now()+7*36e5).toISOString().slice(0,10);const st=e.to<td?'đã qua':(e.from<=td?'ĐANG DIỄN RA':'sắp tới');return `<div class="rw"><span><b>${esc(e.title)}</b> · ${esc(e.from)} → ${esc(e.to)} <span class="tag ${st==='ĐANG DIỄN RA'?'g':''}">${st}</span><br><small class="hint">${e.gid?esc((GROUPS.find(g=>g.id===e.gid)||{}).name||''):'Mọi nhóm hoạt náo'}${e.info?' · '+esc(e.info.slice(0,120)):''}</small></span><button class="sm dan" data-ev="${esc(e.id)}">Xóa</button></div>`}).join('')||'<p class="hint">Chưa có sự kiện nào.</p>');
  const l=[...BDAYS].sort((a,b)=>a.month-b.month||a.day-b.day);const gn=id=>(GROUPS.find(g=>g.id===id)||{}).name||'';
  $('#bdList').innerHTML=(vg.length?'':'<div class="banner">Chưa nhóm nào bật “Hoạt náo”. Vào mục Nhóm Zalo, bật cho nhóm FCER Relax.</div>')+(l.map(b=>`<div class="rw"><span><b>${esc(b.name)}</b> · ${b.day}/${b.month}${b.uid?' <span class="tag g">tag được</span>':''}<br><small class="hint">${b.gid?esc(gn(b.gid)):'Mọi nhóm hoạt náo'}</small></span><button class="sm dan" data-bd="${esc(b.id)}">Xóa</button></div>`).join('')||'<p class="hint">Chưa có sinh nhật nào.</p>')}
 async function loadMems(){const g=$('#bdGroup').value;$('#bdMem').innerHTML='<option value="">— hoặc tự gõ tên —</option>';if(!g)return;try{const m=await api('/api/members?gid='+encodeURIComponent(g));
@@ -611,6 +623,8 @@ async function loadMems(){const g=$('#bdGroup').value;$('#bdMem').innerHTML='<op
 $('#bdGroup').onchange=loadMems;$('#bdMem').onchange=()=>{const o=$('#bdMem').selectedOptions[0];if($('#bdMem').value)$('#bdName').value=o.text};
 $('#bdNames').onclick=async e=>{e.target.disabled=true;try{await api('/api/zalo',{action:'names'});await loadMems();toast('Đã tải tên thành viên')}catch(er){fail(er)}e.target.disabled=false};
 $('#bdF').addEventListener('submit',async e=>{e.preventDefault();const id='b'+uid();try{await put('bdays',{id,name:$('#bdName').value.trim(),day:+$('#bdDay').value,month:+$('#bdMonth').value,gid:$('#bdGroup').value,uid:$('#bdMem').value});$('#bdName').value='';$('#bdDay').value='';$('#bdMonth').value='';$('#bdMem').value='';toast('Đã thêm sinh nhật')}catch(er){fail(er)}});
+$('#evF').addEventListener('submit',async e=>{e.preventDefault();const f=$('#evFrom').value,t=$('#evTo').value;if(t<f){toast('Ngày kết thúc phải sau ngày bắt đầu');return}const id='e'+uid();try{await put('occ',{id,title:$('#evTitle').value.trim(),from:f,to:t,gid:$('#evGroup').value,info:$('#evInfo').value.trim()});$('#evTitle').value='';$('#evInfo').value='';toast('Đã thêm sự kiện')}catch(er){fail(er)}});
+$('#evList').addEventListener('click',async e=>{const b=e.target.closest('[data-ev]');if(b&&confirm('Xóa sự kiện này?'))try{await del('occ',b.dataset.ev)}catch(er){fail(er)}});
 $('#bdList').addEventListener('click',async e=>{const b=e.target.closest('[data-bd]');if(b&&confirm('Xóa sinh nhật này?'))try{await del('bdays',b.dataset.bd)}catch(er){fail(er)}});
 
 /* ---- nhật ký ---- */
@@ -620,7 +634,7 @@ $('#lgRe').onclick=loadLog;$('#lgType').onchange=loadLog;
 
 /* ---- móc vào app ---- */
 function goExtra(v){if(v==='zalo'){renderAdm();refreshStatus()}if(v==='groups')renderGroups();if(v==='posts'){if(!$('#pF').dataset.init){$('#pF').dataset.init=1;openPost(null)}renderPList();renderPGroups()}if(v==='vibe')renderVibe();if(v==='log')loadLog()}
-function renderExtra(){renderAdm();if(!$('#v-groups').hidden)renderGroups();if(!$('#v-posts').hidden){renderPList();if(!P.id)renderPGroups()}if(!$('#v-vibe').hidden&&!document.activeElement.closest('#bdF'))renderVibe();botStat()}
+function renderExtra(){renderAdm();if(!$('#v-groups').hidden)renderGroups();if(!$('#v-posts').hidden){renderPList();if(!P.id)renderPGroups()}if(!$('#v-vibe').hidden&&!document.activeElement.closest('#bdF')&&!document.activeElement.closest('#evF'))renderVibe();botStat()}
 setInterval(refreshStatus,5000);setTimeout(refreshStatus,800);
 setInterval(()=>{if(!$('#v-posts').hidden&&POSTS.some(p=>p.status==='sending'||p.status==='scheduled')&&!document.activeElement.closest('form'))refresh()},8000);
 
