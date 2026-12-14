@@ -143,7 +143,7 @@ async function onGroup(msg) {
   t.hist.push({ role: 'user', content: (name ? name + ': ' : '') + text });
   log('← nhóm', g?.name || gid, '|', name, text.slice(0, 80));
   try {
-    const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: from, name, owner: isAdmin(from), group: g?.name || 'nhóm Zalo', kind: (g?.kind === 'noibo' || g?.vibe === 'on') ? 'noibo' : g?.kind, context: groupContext(gid), events: eventsFor(gid) } });
+    const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: from, name, owner: isAdmin(from), group: g?.name || 'nhóm Zalo', kind: g?.vibe === 'on' ? 'relax' : 'khach', context: groupContext(gid), events: eventsFor(gid) } });
     if (r.off || !r.text) return;
     t.hist.push({ role: 'assistant', content: r.text });
     await send(gid, r.text, ThreadType.Group, msg.data);
