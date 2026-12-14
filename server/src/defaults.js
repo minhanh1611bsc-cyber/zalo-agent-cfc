@@ -23,8 +23,8 @@ export const OPS = {
   vibeWeekend: 'off',
   vibeBirthday: 'on', vibeBirthdayTime: '08:00',
   vibeCongrats: 'on', vibeWelcome: 'on',
-  vibeChatPct: '0',
-  vibeMaxPerDay: '8', vibeMinGapMin: '20',
+  vibeChatPct: '30', vibeChatGapMin: '4', vibeEvtAmTime: '09:00', vibeEvtPmTime: '16:30', vibeEvtChatPct: '60',
+  vibeMaxPerDay: '14', vibeMinGapMin: '20',
   vibeQuietFrom: '22:30', vibeQuietTo: '06:30',
   vibeStyle: '',
 };

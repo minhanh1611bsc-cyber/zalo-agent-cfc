@@ -13,6 +13,12 @@ const on = k => cfg()[k] !== 'off';
 const groups = () => Object.values(D().groups).filter(g => g.vibe === 'on' && !g.missing);
 const quiet = t => { const a = hm(cfg().vibeQuietFrom), b = hm(cfg().vibeQuietTo); if (a == null || b == null) return false; return a <= b ? t.min >= a && t.min < b : t.min >= a || t.min < b; };
 const gapOk = gid => Date.now() - (V().last[gid] || 0) >= num('vibeMinGapMin', 20) * 60e3;
+const chatGapOk = gid => Date.now() - (V().last[gid] || 0) >= num('vibeChatGapMin', 4) * 60e3;
+// Sự kiện chung đang diễn ra (từ ngày … đến ngày …), áp cho mọi nhóm hoạt náo hoặc một nhóm cụ thể
+export function eventsFor(gid, t = vn()) {
+  return Object.values(D().occ || {}).filter(e => e.title && e.from && e.to && e.from <= t.date && t.date <= e.to && (!e.gid || e.gid === gid))
+    .map(e => ({ title: e.title, info: e.info || '', from: e.from, to: e.to, daysLeft: Math.round((Date.UTC(...e.to.split('-').map((n, i) => i === 1 ? +n - 1 : +n)) - Date.UTC(t.y, t.m - 1, t.d)) / 864e5) }));
+}
 const capOk = gid => (V().count[gid] || 0) < num('vibeMaxPerDay', 8);
 
 // "Chúc mừng {1} nhé" + people[{uid,name}] -> {msg, mentions}
@@ -51,6 +57,8 @@ export async function tick() {
       ['evening', on('vibeEvening') && (!weekend || on('vibeWeekend')) && hm(cfg().vibeEveningTime)],
       ['birthday', on('vibeBirthday') && hm(cfg().vibeBirthdayTime)],
     ];
+    const evs = eventsFor(g.id, t);
+    if (evs.length) slots.push(['evtAm', hm(cfg().vibeEvtAmTime)], ['evtPm', hm(cfg().vibeEvtPmTime)]);
     for (const [kind, base] of slots) {
       if (base == null || base === false) continue;
       const at = base + jit, key = `${kind}|${g.id}`;
@@ -64,6 +72,9 @@ export async function tick() {
           if (!people.length) continue;
           const r = await genVibe('birthday', { group: g.name, people, recent: V().recent[g.id] });
           if (!r.skip) await say(g.id, r.text, people, 'sinh nhật');
+        } else if (kind === 'evtAm' || kind === 'evtPm') {
+          const r = await genVibe('event', { group: g.name, events: evs, part: kind === 'evtAm' ? 'sáng' : 'chiều', recent: V().recent[g.id] });
+          if (!r.skip) await say(g.id, r.text, [], kind === 'evtAm' ? 'nhắc sự kiện (sáng)' : 'nhắc sự kiện (chiều)');
         } else {
           const r = await genVibe(kind, { group: g.name, recent: V().recent[g.id] });
           if (!r.skip) await say(g.id, r.text, [], kind === 'morning' ? 'chào sáng' : 'chúc tối');
@@ -76,9 +87,11 @@ export async function tick() {
 
 // ---- khi có tin trong nhóm ----
 const GOOD = /(chốt|chot|ký được|ky duoc|hợp đồng|hop dong|\bhđ\b|doanh số|doanh so|\bdeal\b|đạt|vượt|vuot|kpi|thăng chức|thang chuc|top \d|mới ký|moi ky|đơn hàng|don hang|thành công|thanh cong|triệu|\btr\b|tỷ|\d+\s?%)/i;
+const JOKE = /(ha ?ha|hihi|kkk|=\)\)|😂|🤣|😆|trêu|siu|siêu|vãi|đỉnh|xịn|ghê|nhạt|lầy|bựa|chất|quá đi|thề|mlem|xỉu)/i;
 export function remember(gid, from, uid, text) {
   const a = ctx.get(gid) || []; a.push({ from, uid, text: String(text).slice(0, 300), at: Date.now() }); while (a.length > 8) a.shift(); ctx.set(gid, a);
 }
+export const groupContext = gid => contextOf(gid);
 const contextOf = gid => (ctx.get(gid) || []).slice(0, -1).map(x => `${x.from}: ${x.text}`).join('\n');
 
 export async function onGroupMessage(gid, from, uid, text, taggedBot) {
@@ -88,16 +101,20 @@ export async function onGroupMessage(gid, from, uid, text, taggedBot) {
   if (taggedBot || uid === Z.ownId || text.length < 10 || quiet(vn())) return;
   const v = V();
   const wantCongrats = on('vibeCongrats') && GOOD.test(text) && !/\?\s*$/.test(text);
-  const wantChat = !wantCongrats && Math.random() * 100 < num('vibeChatPct', 0) && text.length >= 15;
+  const evs = eventsFor(gid);
+  let pct = num('vibeChatPct', 0);
+  if (pct > 0 && evs.length) pct = Math.max(pct, num('vibeEvtChatPct', 60)); // có sự kiện chung: nhiệt tình hơn
+  if (pct > 0 && JOKE.test(text)) pct = Math.min(90, pct * 2); // đang đùa/trêu: dễ hùa theo hơn
+  const wantChat = !wantCongrats && Math.random() * 100 < pct && text.length >= 8;
   if (!wantCongrats && !wantChat) return;
-  if (!capOk(gid) || (!wantCongrats && !gapOk(gid))) return;
-  if (Date.now() - (v.who[uid] || 0) < 10 * 60e3) return; // không chúc/chen lời một người liên tục
+  if (!capOk(gid) || (!wantCongrats && !chatGapOk(gid))) return;
+  if (Date.now() - (v.who[uid] || 0) < (wantCongrats ? 10 : 2) * 60e3) return; // không chúc/chen lời một người liên tục
   v.who[uid] = Date.now();
   try {
     const people = [{ uid, name: from }];
-    const r = await genVibe(wantCongrats ? 'congrats' : 'chat', { group: g.name, people, message: text, context: contextOf(gid), recent: v.recent[gid] });
+    const r = await genVibe(wantCongrats ? 'congrats' : 'chat', { group: g.name, people, message: text, context: contextOf(gid), events: evs, recent: v.recent[gid] });
     if (r.skip) return;
-    await sleep(rand(12, 45) * 1000); // chờ một chút như người thật
+    await sleep(rand(wantCongrats ? 12 : 6, wantCongrats ? 45 : 22) * 1000); // chờ một chút như người thật
     if (!online()) return;
     await say(gid, r.text, people, wantCongrats ? 'chúc mừng' : 'góp vui');
   } catch (e) { event('vibe', `LỖI hoạt náo ở ${g.name}: ${e.message}`, gid); log('Hoạt náo lỗi:', e.message); }
@@ -118,4 +135,13 @@ export async function onGroupEvent(ev) {
   } catch (e) { log('Chào thành viên mới lỗi:', e.message); }
 }
 export { fillMemberNames, nameOf };
-export const startVibe = () => setInterval(() => tick().catch(e => log('Vibe lỗi:', e.message)), 60e3);
+export const startVibe = () => {
+  const s = D().state;
+  if (!s.mig2) { // một lần: nâng mặc định góp vui cho bản cấu hình đã lưu từ trước
+    const c = D().cfg;
+    if (Object.keys(c).length) { if (!c.vibeChatPct || c.vibeChatPct === '0') c.vibeChatPct = '30'; if (c.vibeMaxPerDay === '8') c.vibeMaxPerDay = '14'; }
+    s.mig2 = 1; save();
+  }
+  return startTimer();
+};
+const startTimer = () => setInterval(() => tick().catch(e => log('Vibe lỗi:', e.message)), 60e3);

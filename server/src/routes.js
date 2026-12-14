@@ -4,7 +4,7 @@ import { aiReply, genPost, genVibe } from './ai.js';
 import { saveImage, readImage, deleteImage } from './images.js';
 import { uid } from './util.js';
 
-const COLS = ['kb', 'gaps', 'leads', 'bdays'];
+const COLS = ['kb', 'gaps', 'leads', 'bdays', 'occ'];
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], kind: ['khach', 'noibo'] };
 
@@ -12,7 +12,7 @@ function view() {
   const d = D();
   const groups = Object.values(d.groups).map(({ memberIds, ...g }) => g);
   const posts = Object.values(d.posts).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 400);
-  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
+  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), occ: Object.values(d.occ || {}), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
 }
 const statusInfo = () => {
   const d = D(), gs = Object.values(d.groups).filter(g => !g.missing);

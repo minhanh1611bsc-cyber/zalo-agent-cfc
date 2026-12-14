@@ -3,7 +3,7 @@ import { D, cfg, save, event } from './store.js';
 import { Z, ThreadType, sendText, sendPost, online, syncGroups } from './zalo.js';
 import { aiReply, adminRoute } from './ai.js';
 import { loadImages } from './images.js';
-import { onGroupMessage, remember } from './vibe.js';
+import { onGroupMessage, remember, groupContext, eventsFor } from './vibe.js';
 import { log, norm, uid } from './util.js';
 
 const DEBOUNCE_MS = 5000, HISTORY_TTL = 12 * 3600e3;
@@ -143,7 +143,7 @@ async function onGroup(msg) {
   t.hist.push({ role: 'user', content: (name ? name + ': ' : '') + text });
   log('← nhóm', g?.name || gid, '|', name, text.slice(0, 80));
   try {
-    const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: from, name, owner: isAdmin(from), group: g?.name || 'nhóm Zalo', kind: g?.kind } });
+    const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: from, name, owner: isAdmin(from), group: g?.name || 'nhóm Zalo', kind: (g?.kind === 'noibo' || g?.vibe === 'on') ? 'noibo' : g?.kind, context: groupContext(gid), events: eventsFor(gid) } });
     if (r.off || !r.text) return;
     t.hist.push({ role: 'assistant', content: r.text });
     await send(gid, r.text, ThreadType.Group, msg.data);
