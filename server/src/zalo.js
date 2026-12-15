@@ -97,15 +97,11 @@ export async function sendPost(threadId, text, images = [], { styles = [], menti
   const parts = buildChunks(text, styles, mentions);
   const withFmt = c => ({ msg: c.msg, ...(c.styles.length ? { styles: c.styles } : {}), ...(c.mentions.length ? { mentions: c.mentions } : {}) });
   let res;
-  if (!images.length) {
-    for (const c of parts) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group);
-    return res;
-  }
+  // Chữ gửi TRƯỚC (giữ đậm/màu/@All; Zalo bỏ định dạng nếu chữ đi chung ảnh), ảnh gửi SAU thành tin riêng
+  for (const c of parts) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group);
+  if (!images.length) return res;
   const attachments = images.map((b, i) => ({ data: b.data, filename: `anh${i + 1}.jpg`, metadata: { totalSize: b.data.length, width: b.w, height: b.h } }));
-  // Ảnh đầu kèm đoạn chữ đầu (Zalo tự tách khi nhiều ảnh); phần chữ còn lại gửi tiếp thành tin riêng
-  const [first, ...rest] = parts.length ? parts : [{ msg: '', styles: [], mentions: [] }];
-  res = await Z.api.sendMessage({ ...withFmt(first), attachments }, threadId, ThreadType.Group);
-  for (const c of rest) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group);
+  res = await Z.api.sendMessage({ msg: '', attachments }, threadId, ThreadType.Group);
   return res;
 }
 
