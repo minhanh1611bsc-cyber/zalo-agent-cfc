@@ -2,6 +2,7 @@
 import { D, cfg, num, save, event } from './store.js';
 import { online, sendPost } from './zalo.js';
 import { loadImages } from './images.js';
+import { loadFiles } from './fwd.js';
 import { log, rand, vn, detectAll } from './util.js';
 
 let nextAt = 0, busy = false;
@@ -21,7 +22,7 @@ export async function tick() {
     try {
       if (!g || g.missing) throw new Error('Số hotline không còn trong nhóm này');
       if (g.allowPost !== 'on') throw new Error('Nhóm chưa được bật "cho phép đăng bài"');
-      await sendPost(t.gid, p.text, loadImages(p.images), { styles: p.styles || [], mentions: p.mentions ?? detectAll(p.text) });
+      await sendPost(t.gid, p.text, loadImages(p.images), { styles: p.styles || [], mentions: p.mentions ?? detectAll(p.text), imgFirst: p.imgFirst !== false, files: loadFiles(p.files) });
       t.status = 'sent'; t.at = Date.now(); t.error = ''; d.state.postDay.n++;
       event('post', `Đã đăng "${p.title || 'bài'}" vào ${t.name}`, t.gid);
       log('Đã đăng bài', p.title, '→', t.name);

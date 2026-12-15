@@ -5,6 +5,7 @@ import { aiReply, adminRoute } from './ai.js';
 import { loadImages } from './images.js';
 import { onGroupMessage, remember, groupContext, eventsFor } from './vibe.js';
 import { log, norm, uid } from './util.js';
+import { capture } from './fwd.js';
 
 const DEBOUNCE_MS = 5000, HISTORY_TTL = 12 * 3600e3;
 const threads = new Map();
@@ -133,6 +134,7 @@ async function onGroup(msg) {
   let text = contentText(msg.data);
   if (!msg.isSelf && text) { remember(gid, name || 'Ai đó', from, text); }
   if (msg.isSelf) return;
+  if (D().groups[gid]?.fwdSource === 'on') capture(msg).catch(e => log('Chuyển tiếp: không lưu được tin:', e.message));
   if (D().groups[gid] && D().groups[gid].name !== msg.data.groupName && msg.data.groupName) { /* tên nhóm đổi: sẽ cập nhật khi đồng bộ */ }
   const g = D().groups[gid];
   if (!tagged) { if (text) onGroupMessage(gid, name || 'bạn', from, text, false).catch(() => {}); return; }

@@ -3,16 +3,17 @@ import { Z, loginQR, cancelQr, logout, syncGroups, online, hasSession, connect, 
 import { aiReply, genPost, genVibe } from './ai.js';
 import { saveImage, readImage, deleteImage } from './images.js';
 import { uid, cleanStyles, cleanMentions } from './util.js';
+import { toPost, dropItem } from './fwd.js';
 
 const COLS = ['kb', 'gaps', 'leads', 'bdays', 'occ'];
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
-const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], kind: ['khach', 'noibo'] };
+const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], fwdSource: ['on', 'off'], kind: ['khach', 'noibo'] };
 
 function view() {
   const d = D();
   const groups = Object.values(d.groups).map(({ memberIds, ...g }) => g);
   const posts = Object.values(d.posts).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 400);
-  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), occ: Object.values(d.occ || {}), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
+  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), occ: Object.values(d.occ || {}), fwd: Object.values(d.fwd || {}).sort((a, b) => b.at - a.at), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
 }
 const statusInfo = () => {
   const d = D(), gs = Object.values(d.groups).filter(g => !g.missing);
@@ -76,10 +77,21 @@ export const routes = {
     if (schedule && !gids.length) throw bad('Chọn ít nhất một nhóm để đăng');
     const targets = gids.map(g => (old?.targets || []).find(t => t.gid === g && t.status === 'sent') || { gid: g, name: d.groups[g].name, status: 'pending' });
     const styles = cleanStyles(b.styles, text), mentions = Array.isArray(b.mentions) ? cleanMentions(b.mentions, text) : undefined;
-    d.posts[id] = { id, title: String(b.title || '').trim().slice(0, 120) || text.slice(0, 40) || 'Bài đăng', text, styles, mentions, images, gids, targets,
+    d.posts[id] = { id, title: String(b.title || '').trim().slice(0, 120) || text.slice(0, 40) || 'Bài đăng', text, styles, mentions, images, gids, targets, imgFirst: b.imgFirst !== false, files: old?.files || [],
       when: schedule ? Math.max(+b.when || now, schedule && !b.when ? now : 0) : 0, status: schedule ? 'scheduled' : 'draft', createdAt: old?.createdAt || now, updatedAt: now };
     if (schedule) event('post', `Lên lịch "${d.posts[id].title}" cho ${gids.length} nhóm`);
     save(); return view();
+  },
+  // ---- chuyển tiếp ----
+  'POST /api/fwd': ({ body: b }) => {
+    const d = D();
+    if (b.op === 'del') { for (const id of [].concat(b.ids || b.id || [])) dropItem(String(id)); save(); return view(); }
+    if (b.op === 'send') {
+      const gids = [...new Set((b.gids || []).map(String))].filter(g => d.groups[g] && !d.groups[g].missing);
+      if (!gids.length) throw bad('Chọn ít nhất một nhóm để chuyển tiếp');
+      toPost((b.ids || []).map(String), gids); return view();
+    }
+    throw bad('Thao tác không hợp lệ');
   },
   'POST /api/gen': async ({ body: b }) => {
     if (b.kind === 'post') return { text: await genPost(b.brief || '') };
@@ -87,7 +99,7 @@ export const routes = {
     throw bad('Loại không hợp lệ');
   },
   'POST /api/upload': ({ body: b }) => ({ id: saveImage(b.data) }),
-  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).includes(b.id)); if (!used) deleteImage(b.id); return {}; },
+  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().fwd || {}).some(f => f.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).includes(b.id)); if (!used) deleteImage(b.id); return {}; },
   'GET /api/img': ({ url }) => { const buf = readImage(url.searchParams.get('id')); if (!buf) throw bad('Không thấy ảnh', 404); return { raw: buf, type: 'image/jpeg' }; },
 
   // ---- trả lời thử ----
