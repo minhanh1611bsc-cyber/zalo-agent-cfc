@@ -92,6 +92,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
   <button data-v="zalo">Kết nối Zalo</button>
   <button data-v="groups">Nhóm Zalo <span class="cnt" id="nGroups">0</span></button>
   <button data-v="posts">Bài đăng <span class="cnt" id="nPosts">0</span></button>
+  <button data-v="fwd">Chuyển tiếp <span class="cnt" id="nFwd">0</span></button>
   <button data-v="vibe">Hoạt náo nhóm</button>
   <button data-v="log">Nhật ký</button>
   <div class="grp">CẤU HÌNH</div>
@@ -284,6 +285,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
      <div class="row2"><div><input id="pBrief" placeholder="Nhờ AI soạn: ví dụ “thông báo workshop thứ 7, nhấn mạnh quyền lợi”" aria-label="Yêu cầu cho AI"></div><div><button type="button" class="sm" id="pAi">AI soạn / viết lại giúp</button></div></div>
      <label>Ảnh đính kèm <small>– tối đa 9, tự nén cho nhẹ</small></label>
      <div id="pImgs" class="thumbs"></div><input id="pFile" type="file" accept="image/*" multiple>
+     <label class="tog" style="margin:6px 0"><input type="checkbox" id="pImgFirst" checked> Gửi ảnh trước, chữ sau <small>(giống bài mẫu trên Zalo; chữ vẫn giữ nguyên đậm/màu/@All)</small></label>
      <label>Đăng vào nhóm nào <small id="pGCount"></small></label>
      <div class="bar"><button type="button" class="sm" id="pAllK">Tất cả nhóm khách</button><button type="button" class="sm" id="pAllP">Tất cả nhóm cho đăng bài</button><button type="button" class="sm" id="pNone">Bỏ chọn</button><input id="pGq" type="search" placeholder="Lọc tên nhóm…" aria-label="Lọc nhóm"></div>
      <div class="gpick" id="pGroups"></div>
@@ -293,6 +295,28 @@ td select{width:auto;min-height:36px;padding:4px 8px}
      <div class="acts"><button class="pri" id="pGo">Đăng / Hẹn giờ</button><button type="button" id="pDraft">Lưu nháp</button><button type="button" id="pCopy" hidden>Nhân bản</button><button type="button" id="pCancel" hidden>Hủy lịch đăng</button><button type="button" id="pRetry" hidden>Gửi lại nhóm lỗi</button><button type="button" class="dan" id="pDel" hidden>Xóa</button></div>
      <p class="hint" id="pMeta"></p><div id="pTargets"></div>
     </form>
+   </div>
+  </section>
+
+  <section id="v-fwd" hidden>
+   <div class="head"><small>ZALO</small><h1>Chuyển tiếp tin sang nhóm khác</h1></div>
+   <div class="ws">
+    <div class="card">
+     <p class="hint" style="margin-top:0">Bot nghe các <b>nhóm nguồn</b> bạn chọn (ví dụ nhóm cộng đồng nơi đồng nghiệp đăng bài). Tin mới có chữ, ảnh, file sẽ hiện ở đây. Bạn tích chọn tin, chọn nhóm nhận rồi bấm chuyển tiếp, không cần chép bài.</p>
+     <details id="fSrcBox"><summary>Chọn nhóm nguồn <small id="fSrcN"></small></summary><input id="fSq" type="search" placeholder="Lọc tên nhóm…" aria-label="Lọc nhóm nguồn"><div class="gpick" id="fSrc"></div><p class="hint">Chỉ tin gửi SAU khi bật nhóm nguồn mới được lưu. Tin được giữ 4 ngày. Chữ ngắn dưới 15 ký tự được bỏ qua.</p></details>
+     <div class="bar"><label class="tog" style="margin:0"><input type="checkbox" id="fAllMsg"> Hiện cả tin chữ ngắn/không liên quan</label><button class="sm" id="fRefresh" type="button">Tải lại</button></div>
+     <div class="list" id="fList"></div>
+    </div>
+    <div class="card" id="fRight">
+     <h2>Chuyển tiếp <span id="fSelN"></span></h2>
+     <div class="zpv-w"><div class="zpv-t">Xem trước như trên Zalo</div><div id="fPrev"></div></div>
+     <p class="hint" id="fFmt"></p>
+     <label>Gửi sang nhóm nào <small id="fGCount"></small></label>
+     <div class="bar"><button type="button" class="sm" id="fAllK">Tất cả nhóm khách</button><button type="button" class="sm" id="fAllP">Tất cả nhóm cho đăng bài</button><button type="button" class="sm" id="fNone">Bỏ chọn</button><input id="fGq" type="search" placeholder="Lọc tên nhóm…" aria-label="Lọc nhóm"></div>
+     <div class="gpick" id="fGroups"></div>
+     <p class="hint">Chỉ hiện nhóm đã bật “Cho đăng bài”. Tin đi qua hàng đợi đăng bài (nghỉ 25–60 giây giữa hai nhóm) và hiện trong mục Bài đăng để theo dõi.</p>
+     <div class="acts"><button class="pri" id="fGo" type="button">Chuyển tiếp ngay</button><button class="dan" id="fDel" type="button">Xóa khỏi danh sách</button></div>
+    </div>
    </div>
   </section>
 
@@ -378,7 +402,7 @@ const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch b�
 const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
 const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'30',vibeChatGapMin:'4',vibeEvtAmTime:'09:00',vibeEvtPmTime:'16:30',vibeEvtChatPct:'60',vibeMaxPerDay:'14',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
 const DEF={...OPSDEF,botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2',groupReply:'on'};
-let GROUPS=[],POSTS=[],BDAYS=[],OCC=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
+let GROUPS=[],FWD=[],POSTS=[],BDAYS=[],OCC=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
 
 /* ---------- storage ---------- */
 const LS={get(k){try{return JSON.parse(localStorage.getItem('zkb2_'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('zkb2_'+k,JSON.stringify(v))}catch(e){}}};
@@ -388,7 +412,7 @@ let KEY='';try{KEY=localStorage.getItem('zkb2_key')||''}catch(e){}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-app-key':KEY},body:body?JSON.stringify(body):undefined});
  if(r.status===401){askKey('Mật khẩu không đúng hoặc đã đổi.');throw new Error('Cần đăng nhập')}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('Lỗi '+r.status)),{status:r.status});return j}
-function applyRemote(j){GROUPS=j.groups||GROUPS;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;OCC=j.occ||OCC;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
+function applyRemote(j){GROUPS=j.groups||GROUPS;FWD=j.fwd||FWD;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;OCC=j.occ||OCC;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
 async function put(col,it){it.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'put',col,item:it}));const a=arr[col]();const i=a.findIndex(x=>x.id===it.id);i<0?a.unshift(it):a[i]=it;LS.set(col,a);renderAll()}
 async function del(col,id){if(live)return applyRemote(await api('/api/data',{op:'del',col,id}));const a=arr[col]();a.splice(a.findIndex(x=>x.id===id),1);LS.set(col,a);renderAll()}
 async function putCfg(c){c.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'cfg',cfg:c}));CFG=c;LS.set('cfg',c);renderAll()}
@@ -501,7 +525,7 @@ async function ask(){const q=$('#msg').value.trim();if(!q||busy)return;
  catch(er){bot.content=er.status===501?'(Chưa bật chat thử: cần đặt ANTHROPIC_API_KEY trên Vercel)':er.status===429?'(Đang quá tải, thử lại sau ít phút)':'(Lỗi: '+(er&&er.message||'không gọi được')+')';renderChat()}busy=false}
 
 /* ---------- overview ---------- */
-function renderHome(){try{$('#nGroups').textContent=GROUPS.filter(g=>!g.missing).length;$('#nPosts').textContent=POSTS.filter(p=>p.status==='scheduled'||p.status==='sending').length}catch(e){}
+function renderHome(){try{$('#nGroups').textContent=GROUPS.filter(g=>!g.missing).length;$('#nPosts').textContent=POSTS.filter(p=>p.status==='scheduled'||p.status==='sending').length;$('#nFwd').textContent=FWD.length}catch(e){}
 const onN=KB.filter(x=>x.status==='on').length,dr=KB.length-onN,fx=KB.filter(x=>x.flag).length+GAPS.length;
  $('#kOn').textContent=onN;$('#kDraft').textContent=dr;$('#kFix').textContent=fx;$('#kLead').textContent=LEADS.length;
  $('#tbOn').textContent=onN+' mục đang dùng';$('#tbFix').hidden=!fx;$('#tbFix').textContent=fx+' cần xử lý';
@@ -522,7 +546,7 @@ const mode=m=>{$('#mode').hidden=!m;$('#mode').textContent=m||''};
 function askKey(msg){$('#loginMsg').textContent=msg||'';$('#login').hidden=false;setTimeout(()=>$('#pw').focus(),50)}
 async function refresh(){if(!KEY)return;try{applyRemote(await api('/api/data'))}catch(e){if(e.message!=='Cần đăng nhập')mode('Không tải được dữ liệu: '+e.message)}}
 $('#loginF').addEventListener('submit',async e=>{e.preventDefault();KEY=$('#pw').value;try{applyRemote(await api('/api/data'));localStorage.setItem('zkb2_key',KEY);$('#login').hidden=true;$('#pw').value=''}catch(er){if(er.message!=='Cần đăng nhập')$('#loginMsg').textContent=er.message}});
-$('#logout').onclick=()=>{KEY='';try{localStorage.removeItem('zkb2_key')}catch(e){}live=false;KB=[];GAPS=[];LEADS=[];GROUPS=[];POSTS=[];BDAYS=[];OCC=[];renderAll();askKey()};
+$('#logout').onclick=()=>{KEY='';try{localStorage.removeItem('zkb2_key')}catch(e){}live=false;KB=[];GAPS=[];LEADS=[];GROUPS=[];FWD=[];POSTS=[];BDAYS=[];OCC=[];renderAll();askKey()};
 if(KEY)refresh();else askKey();
 setInterval(()=>{if(live&&!document.hidden&&!document.activeElement.closest('form'))refresh()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live)refresh()});
@@ -656,7 +680,7 @@ function clearFmt(){const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed
  document.execCommand('removeFormat');ED.querySelectorAll('[data-c],[data-z]').forEach(el=>{if(sel.containsNode(el,true))unwrapEl(el)})}
 const PVF={f_13:'12.5px',f_18:'19px'};
 function renderPv(){try{renderPv0()}catch(e){$('#pPv').textContent='(Không dựng được bản xem trước: '+(e&&e.message||e)+')'}}
-function renderPv0(){const E=edGet(),t=E.text,n=t.length,cut=new Set([0,n]);
+function pvHtml(E){const t=E.text,n=t.length,cut=new Set([0,n]);
  E.styles.forEach(x=>{cut.add(x.start);cut.add(x.start+x.len)});E.mentions.forEach(m=>{cut.add(m.pos);cut.add(m.pos+m.len)});
  const pts=[...cut].filter(v=>v>=0&&v<=n).sort((a,b)=>a-b);let h='';
  for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(a===b)continue;let seg=escH(t.slice(a,b));
@@ -664,7 +688,8 @@ function renderPv0(){const E=edGet(),t=E.text,n=t.length,cut=new Set([0,n]);
   seg=seg.replace(/(https?:\/\/[^\s<]+)/g,'<span class="zl">$1</span>');
   let st='';E.styles.forEach(x=>{if(x.start<=a&&x.start+x.len>=b){if(x.st==='b')st+='font-weight:700;';else if(x.st==='i')st+='font-style:italic;';else if(x.st==='u')st+='text-decoration:underline;';else if(x.st==='s')st+='text-decoration:line-through;';else if(x.st.startsWith('c_'))st+='color:'+(STC[x.st]||'inherit')+';';else if(PVF[x.st])st+='font-size:'+PVF[x.st]+';'}});
   h+=st?'<span style="'+st+'">'+seg+'</span>':seg}
- $('#pPv').innerHTML=h}
+ return h}
+function renderPv0(){$('#pPv').innerHTML=pvHtml(edGet())}
 let pvT=0;const pvSoon=()=>{clearTimeout(pvT);pvT=setTimeout(renderPv,60)};
 ED.addEventListener('input',pvSoon);$('#pTb').addEventListener('click',pvSoon);
 new MutationObserver(pvSoon).observe(ED,{childList:true,subtree:true,characterData:true,attributes:true});
@@ -682,7 +707,7 @@ ED.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventD
 ED.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
 ED.addEventListener('input',()=>{if(ED.innerHTML==='<br>')ED.innerHTML=''});
 $('#pWhen').onchange=()=>{$('#pAt').hidden=$('#pWhen').value!=='at';if(!$('#pAt').hidden&&!$('#pAt').value)$('#pAt').value=toLocal(Date.now()+3600e3)};
-function openPost(p){P={id:p?p.id:null,images:p?[...(p.images||[])]:[],gids:new Set(p?(p.gids&&p.gids.length?p.gids:(p.targets||[]).map(t=>t.gid)):[])};
+function openPost(p){$('#pImgFirst').checked=p?p.imgFirst!==false:true;P={id:p?p.id:null,images:p?[...(p.images||[])]:[],gids:new Set(p?(p.gids&&p.gids.length?p.gids:(p.targets||[]).map(t=>t.gid)):[])};
  $('#pT').textContent=p?'Sửa bài':'Bài mới';$('#pTitle').value=p?p.title:'';edSet(p);$('#pBrief').value='';
  const locked=p&&(p.status==='sending'||p.status==='done');
  $('#pWhen').value=p&&p.status==='scheduled'&&p.when>Date.now()+60e3?'at':'now';$('#pAt').hidden=$('#pWhen').value!=='at';$('#pAt').value=p&&p.when>Date.now()?toLocal(p.when):'';
@@ -702,12 +727,53 @@ async function savePost(action){const E=edGet(),text=E.text;let when=0;if(text.l
   if($('#pWhen').value==='at'){when=new Date($('#pAt').value).getTime();if(!when)return toast('Chọn giờ hẹn');if(when<Date.now()-60e3)return toast('Giờ hẹn đã qua')}
   if(!confirm((when?'Hẹn giờ ':'Đăng NGAY ')+'bài này vào '+P.gids.size+' nhóm'+(P.images.length?' (kèm '+P.images.length+' ảnh)':'')+'?'))return}
  try{const before=new Set(POSTS.map(p=>p.id));
-  applyRemote(await api('/api/post',{op:'save',id:P.id,title:$('#pTitle').value,text,styles:E.styles,mentions:E.mentions,images:P.images,gids:[...P.gids],action,when}));
+  applyRemote(await api('/api/post',{op:'save',id:P.id,title:$('#pTitle').value,text,styles:E.styles,mentions:E.mentions,images:P.images,imgFirst:$('#pImgFirst').checked,gids:[...P.gids],action,when}));
   const mine=POSTS.find(p=>p.id===P.id)||POSTS.find(p=>!before.has(p.id))||POSTS[0];openPost(mine);toast(action==='schedule'?'Đã đưa vào hàng đợi đăng':'Đã lưu nháp');refreshStatus()}catch(e){fail(e)}}
 $('#pF').addEventListener('submit',e=>{e.preventDefault();savePost('schedule')});$('#pDraft').onclick=()=>savePost('draft');
 const pop=async o=>{try{const id=P.id;applyRemote(await api('/api/post',{id,...o}));openPost(o.op==='copy'?POSTS[0]:o.op==='delete'?null:POSTS.find(x=>x.id===id));refreshStatus()}catch(e){fail(e)}};
 $('#pCopy').onclick=()=>pop({op:'copy'});$('#pCancel').onclick=()=>pop({op:'cancel'});$('#pRetry').onclick=()=>pop({op:'retry'});$('#pDel').onclick=()=>{if(confirm('Xóa bài này?'))pop({op:'delete'})};
 $('#pCfg').onclick=async()=>{try{await saveCfgDom();toast('Đã lưu nhịp đăng')}catch(e){fail(e)}};
+
+/* ---- chuyển tiếp ---- */
+let FS=new Set(),FG=new Set();
+const fKinds={photo:'Ảnh',file:'File',text:'Chữ'};
+function fRich(it){return pvHtml({text:it.text||'',styles:it.styles||[],mentions:it.mentions||[]})}
+function renderFwd(){
+ $('#nFwd').textContent=FWD.length;
+ const src=GROUPS.filter(g=>g.fwdSource==='on'),q=norm($('#fSq').value);
+ $('#fSrcN').textContent='– đang nghe '+src.length+' nhóm';if(!src.length&&!$('#fSrcBox').dataset.o){$('#fSrcBox').open=true;$('#fSrcBox').dataset.o=1}
+ $('#fSrc').innerHTML=gsorted().filter(g=>!q||norm(g.name).includes(q)||g.fwdSource==='on').map(g=>`<label><input type="checkbox" data-fs="${esc(g.id)}" ${g.fwdSource==='on'?'checked':''}> ${esc(g.name)}</label>`).join('')||'<p class="hint" style="padding:8px">Chưa có nhóm. Vào Kết nối Zalo để đồng bộ.</p>';
+ const all=$('#fAllMsg').checked,l=FWD.filter(it=>all||it.images.length||it.files.length||(it.text||'').length>=60);
+ for(const id of [...FS])if(!FWD.some(x=>x.id===id))FS.delete(id);
+ $('#fList').innerHTML=l.length?l.map(it=>`<label class="item" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-fi="${esc(it.id)}" ${FS.has(it.id)?'checked':''} style="width:18px;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(it.name||'Ai đó')}</b> <small>· ${esc(it.gname)} · ${fmt(it.at)}</small><br>${it.images.length?`<span class="tag">${it.images.length} ảnh</span>`:''}${it.files.map(f=>`<span class="tag">${esc(f.name)}</span>`).join('')}${(it.styles||[]).length?'<span class="tag g">giữ định dạng</span>':''}${(it.mentions||[]).length?'<span class="tag g">@All</span>':''}<p>${esc((it.text||'').slice(0,160))}</p></span></label>`).join(''):'<div class="empty">Chưa có tin nào. Bật “nhóm nguồn” ở trên, rồi chờ có người đăng bài trong nhóm đó.</div>';
+ renderFwdRight()}
+function renderFwdRight(){
+ const items=FWD.filter(x=>FS.has(x.id)).sort((a,b)=>a.at-b.at);
+ $('#fSelN').textContent=items.length?'– đã chọn '+items.length+' tin':'';
+ let h='';for(const it of items){for(const im of it.images)h+=`<img data-iid="${esc(im.id)}" alt="Ảnh" style="max-width:120px;max-height:120px;border-radius:8px;margin:2px">`;for(const f of it.files)h+=`<div class="zpv" style="margin:4px 0 4px auto">📎 ${esc(f.name)}</div>`}
+ const tx=items.filter(x=>x.text);if(tx.length){let text='',st=[],mn=[];for(const it of tx){const off=text?text.length+2:0;text+=(text?'\n\n':'')+it.text;(it.styles||[]).forEach(s=>st.push({...s,start:s.start+off}));(it.mentions||[]).forEach(m=>mn.push({...m,pos:m.pos+off}))}h+='<div class="zpv" style="margin-top:4px">'+pvHtml({text,styles:st,mentions:mn})+'</div>'}
+ $('#fPrev').innerHTML=h||'<p class="hint" style="margin:0">Tích chọn tin ở bên trái để xem trước.</p>';hydrate($('#fPrev'));
+ const nSt=items.reduce((n,x)=>n+(x.styles||[]).length,0),hasText=items.some(x=>x.text);
+ $('#fFmt').textContent=!items.length?'':hasText?(nSt?'Giữ được '+nSt+' đoạn chữ có định dạng (đậm/nghiêng/màu).':'Không đọc được định dạng của tin gốc (có thể tin gốc không có đậm/màu). Bản gửi đi là chữ thường; nếu cần định dạng, bấm vào mục Bài đăng để soạn lại.'):'';
+ const q=norm($('#fGq').value),gs=gsorted().filter(g=>g.allowPost==='on'&&(!q||norm(g.name).includes(q)));
+ $('#fGroups').innerHTML=gs.map(g=>`<label><input type="checkbox" data-fg="${esc(g.id)}" ${FG.has(g.id)?'checked':''}> ${esc(g.name)}</label>`).join('')||'<p class="hint" style="padding:8px">Chưa có nhóm nào được bật “Cho đăng bài”. Vào mục Nhóm Zalo để bật.</p>';
+ $('#fGCount').textContent='– đã chọn '+FG.size;
+ $('#fGo').disabled=!items.length;$('#fDel').disabled=!items.length}
+$('#fSrc').addEventListener('change',async e=>{const id=e.target.dataset.fs;if(!id)return;const v=e.target.checked?'on':'off',g=GROUPS.find(x=>x.id===id);if(g)g.fwdSource=v;
+ try{await api('/api/data',{op:'group',id,patch:{fwdSource:v}});$('#fSrcN').textContent='– đang nghe '+GROUPS.filter(x=>x.fwdSource==='on').length+' nhóm'}catch(er){fail(er);refresh()}});
+$('#fSq').addEventListener('input',renderFwd);$('#fAllMsg').onchange=renderFwd;
+$('#fRefresh').onclick=async()=>{try{applyRemote(await api('/api/data'));renderFwd()}catch(e){fail(e)}};
+$('#fList').addEventListener('change',e=>{const id=e.target.dataset.fi;if(!id)return;e.target.checked?FS.add(id):FS.delete(id);renderFwdRight()});
+$('#fGroups').addEventListener('change',e=>{const g=e.target.dataset.fg;if(!g)return;e.target.checked?FG.add(g):FG.delete(g);$('#fGCount').textContent='– đã chọn '+FG.size});
+$('#fGq').addEventListener('input',renderFwdRight);
+$('#fAllK').onclick=()=>{GROUPS.filter(g=>!g.missing&&g.allowPost==='on'&&g.kind==='khach').forEach(g=>FG.add(g.id));renderFwdRight()};
+$('#fAllP').onclick=()=>{GROUPS.filter(g=>!g.missing&&g.allowPost==='on').forEach(g=>FG.add(g.id));renderFwdRight()};
+$('#fNone').onclick=()=>{FG.clear();renderFwdRight()};
+$('#fGo').onclick=async()=>{if(!FS.size)return toast('Chọn tin cần chuyển tiếp');if(!FG.size)return toast('Chọn ít nhất một nhóm nhận');
+ if(!confirm('Chuyển tiếp '+FS.size+' tin sang '+FG.size+' nhóm?'))return;
+ try{applyRemote(await api('/api/fwd',{op:'send',ids:[...FS],gids:[...FG]}));FS.clear();toast('Đã đưa vào hàng đợi đăng, theo dõi ở mục Bài đăng');renderFwd();refreshStatus()}catch(e){fail(e)}};
+$('#fDel').onclick=async()=>{if(!FS.size||!confirm('Xóa '+FS.size+' tin khỏi danh sách (không ảnh hưởng tin trong Zalo)?'))return;
+ try{applyRemote(await api('/api/fwd',{op:'del',ids:[...FS]}));FS.clear();renderFwd()}catch(e){fail(e)}};
 
 /* ---- hoạt náo + sinh nhật ---- */
 async function saveCfgDom(){const c={...CFG};CK.forEach(k=>{const el=$('#c_'+k);if(el)c[k]=el.value.trim()});await putCfg(c)}
@@ -735,8 +801,8 @@ async function loadLog(){try{const t=$('#lgType').value;const l=(await api('/api
 $('#lgRe').onclick=loadLog;$('#lgType').onchange=loadLog;
 
 /* ---- móc vào app ---- */
-function goExtra(v){if(v==='zalo'){renderAdm();refreshStatus()}if(v==='groups')renderGroups();if(v==='posts'){if(!$('#pF').dataset.init){$('#pF').dataset.init=1;openPost(null)}renderPList();renderPGroups()}if(v==='vibe')renderVibe();if(v==='log')loadLog()}
-function renderExtra(){renderAdm();if(!$('#v-groups').hidden)renderGroups();if(!$('#v-posts').hidden){renderPList();if(!P.id)renderPGroups()}if(!$('#v-vibe').hidden&&!document.activeElement.closest('#bdF')&&!document.activeElement.closest('#evF'))renderVibe();botStat()}
+function goExtra(v){if(v==='zalo'){renderAdm();refreshStatus()}if(v==='groups')renderGroups();if(v==='posts'){if(!$('#pF').dataset.init){$('#pF').dataset.init=1;openPost(null)}renderPList();renderPGroups()}if(v==='vibe')renderVibe();if(v==='fwd')renderFwd();if(v==='log')loadLog()}
+function renderExtra(){renderAdm();if(!$('#v-groups').hidden)renderGroups();if(!$('#v-posts').hidden){renderPList();if(!P.id)renderPGroups()}if(!$('#v-fwd').hidden&&!document.activeElement.closest('#v-fwd'))renderFwd();if(!$('#v-vibe').hidden&&!document.activeElement.closest('#bdF')&&!document.activeElement.closest('#evF'))renderVibe();botStat()}
 setInterval(refreshStatus,5000);setTimeout(refreshStatus,800);
 setInterval(()=>{if(!$('#v-posts').hidden&&POSTS.some(p=>p.status==='sending'||p.status==='scheduled')&&!document.activeElement.closest('form'))refresh()},8000);
 
