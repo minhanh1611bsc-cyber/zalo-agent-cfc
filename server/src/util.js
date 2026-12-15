@@ -33,3 +33,44 @@ export function special(t = vn()) {
   }
   return out.join(', ');
 }
+
+// ---- Bài đăng có định dạng (đậm, nghiêng, màu…) và tag @All thật ----
+// Các kiểu Zalo hỗ trợ (zca-js TextStyle): b i u s, 4 màu, chữ nhỏ/lớn
+export const ST_OK = new Set(['b', 'i', 'u', 's', 'c_db342e', 'c_f27806', 'c_f7b503', 'c_15a85f', 'f_13', 'f_18']);
+export function cleanStyles(arr, text) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const x of arr.slice(0, 600)) {
+    const start = Math.floor(+x?.start), len = Math.floor(+x?.len);
+    if (!ST_OK.has(x?.st) || !(start >= 0) || !(len > 0) || start >= text.length) continue;
+    out.push({ start, len: Math.min(len, text.length - start), st: x.st });
+  }
+  return out;
+}
+// Chỉ nhận tag @All (uid "-1"); chữ tại vị trí đó phải đúng là @All
+export function cleanMentions(arr, text) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 20).map(m => ({ pos: Math.floor(+m?.pos), len: Math.floor(+m?.len), uid: String(m?.uid) }))
+    .filter(m => m.uid === '-1' && m.pos >= 0 && /^@all$/i.test(text.slice(m.pos, m.pos + m.len)));
+}
+// Bài cũ chỉ có chữ "@All" thường: tự nhận ra để vẫn tag thật được
+export function detectAll(text) {
+  const out = [], re = /(^|[\s(])(@all)(?![\p{L}\p{N}_])/giu; let m;
+  while ((m = re.exec(String(text || '')))) out.push({ pos: m.index + m[1].length, len: 4, uid: '-1' });
+  return out;
+}
+// Zalo nhận tối đa ~2000 ký tự/tin: cắt (ưu tiên ở xuống dòng), giữ đúng vị trí định dạng và tag
+export function buildChunks(text, styles = [], mentions = [], max = 1900) {
+  const out = []; let s = 0;
+  while (s < text.length) {
+    let e = Math.min(s + max, text.length);
+    if (e < text.length) { const nl = text.lastIndexOf('\n', e - 1); if (nl > s + 800) e = nl + 1; }
+    out.push({
+      msg: text.slice(s, e),
+      styles: styles.map(x => { const a = Math.max(x.start, s), b = Math.min(x.start + x.len, e); return { ...x, start: a - s, len: b - a }; }).filter(x => x.len > 0),
+      mentions: mentions.filter(m => m.pos >= s && m.pos + m.len <= e).map(m => ({ ...m, pos: m.pos - s })),
+    });
+    s = e;
+  }
+  return out;
+}

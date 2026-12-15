@@ -3,7 +3,7 @@ import { Zalo, ThreadType, LoginQRCallbackEventType } from 'zca-js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, D, save, event } from './store.js';
-import { log, sleep } from './util.js';
+import { log, sleep, buildChunks } from './util.js';
 
 const SESSION = path.join(DATA_DIR, 'session.json');
 export { ThreadType };
@@ -91,12 +91,22 @@ export async function sendText(threadId, text, type = ThreadType.Group, { quote,
   return res;
 }
 // bài đăng: chữ + ảnh (ảnh là Buffer)
-export async function sendPost(threadId, text, images = []) {
+// styles: [{start,len,st}] (đậm, nghiêng, màu…); mentions: [{pos,len,uid:'-1'}] (uid -1 = tag cả nhóm @All)
+export async function sendPost(threadId, text, images = [], { styles = [], mentions = [] } = {}) {
   if (!online()) throw new Error('Zalo chưa đăng nhập');
-  if (!images.length) return sendText(threadId, text, ThreadType.Group);
+  const parts = buildChunks(text, styles, mentions);
+  const withFmt = c => ({ msg: c.msg, ...(c.styles.length ? { styles: c.styles } : {}), ...(c.mentions.length ? { mentions: c.mentions } : {}) });
+  let res;
+  if (!images.length) {
+    for (const c of parts) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group);
+    return res;
+  }
   const attachments = images.map((b, i) => ({ data: b.data, filename: `anh${i + 1}.jpg`, metadata: { totalSize: b.data.length, width: b.w, height: b.h } }));
-  // Ảnh đầu kèm chữ (nếu chữ ≤ ~1900 ký tự), Zalo tự tách khi nhiều ảnh
-  return Z.api.sendMessage({ msg: text.slice(0, 1900), attachments }, threadId, ThreadType.Group);
+  // Ảnh đầu kèm đoạn chữ đầu (Zalo tự tách khi nhiều ảnh); phần chữ còn lại gửi tiếp thành tin riêng
+  const [first, ...rest] = parts.length ? parts : [{ msg: '', styles: [], mentions: [] }];
+  res = await Z.api.sendMessage({ ...withFmt(first), attachments }, threadId, ThreadType.Group);
+  for (const c of rest) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group);
+  return res;
 }
 
 // ---- đồng bộ danh sách nhóm + thành viên ----

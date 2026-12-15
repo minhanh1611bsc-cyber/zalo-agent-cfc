@@ -2,7 +2,7 @@ import { D, cfg, save, event, replaceAll, EMPTY } from './store.js';
 import { Z, loginQR, cancelQr, logout, syncGroups, online, hasSession, connect, fillMemberNames } from './zalo.js';
 import { aiReply, genPost, genVibe } from './ai.js';
 import { saveImage, readImage, deleteImage } from './images.js';
-import { uid } from './util.js';
+import { uid, cleanStyles, cleanMentions } from './util.js';
 
 const COLS = ['kb', 'gaps', 'leads', 'bdays', 'occ'];
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
@@ -75,7 +75,8 @@ export const routes = {
     const id = old?.id || 'p' + uid(), schedule = b.action === 'schedule';
     if (schedule && !gids.length) throw bad('Chọn ít nhất một nhóm để đăng');
     const targets = gids.map(g => (old?.targets || []).find(t => t.gid === g && t.status === 'sent') || { gid: g, name: d.groups[g].name, status: 'pending' });
-    d.posts[id] = { id, title: String(b.title || '').trim().slice(0, 120) || text.slice(0, 40) || 'Bài đăng', text, images, gids, targets,
+    const styles = cleanStyles(b.styles, text), mentions = Array.isArray(b.mentions) ? cleanMentions(b.mentions, text) : undefined;
+    d.posts[id] = { id, title: String(b.title || '').trim().slice(0, 120) || text.slice(0, 40) || 'Bài đăng', text, styles, mentions, images, gids, targets,
       when: schedule ? Math.max(+b.when || now, schedule && !b.when ? now : 0) : 0, status: schedule ? 'scheduled' : 'draft', createdAt: old?.createdAt || now, updatedAt: now };
     if (schedule) event('post', `Lên lịch "${d.posts[id].title}" cho ${gids.length} nhóm`);
     save(); return view();
