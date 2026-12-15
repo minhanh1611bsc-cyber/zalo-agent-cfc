@@ -276,9 +276,10 @@ td select{width:auto;min-height:36px;padding:4px 8px}
       <button type="button" class="sm" data-f="b" title="Đậm"><b>B</b></button><button type="button" class="sm" data-f="i" title="Nghiêng"><i>I</i></button><button type="button" class="sm" data-f="u" title="Gạch chân"><u>U</u></button><button type="button" class="sm" data-f="s" title="Gạch ngang"><s>S</s></button>
       <button type="button" class="sm" data-c="c_db342e" style="color:#db342e;font-weight:700" title="Chữ đỏ">Đỏ</button><button type="button" class="sm" data-c="c_f27806" style="color:#f27806;font-weight:700" title="Chữ cam">Cam</button><button type="button" class="sm" data-c="c_f7b503" style="color:#c99700;font-weight:700" title="Chữ vàng">Vàng</button><button type="button" class="sm" data-c="c_15a85f" style="color:#15a85f;font-weight:700" title="Chữ xanh lá">Xanh</button>
       <button type="button" class="sm" data-z="f_13" title="Chữ nhỏ">Nhỏ</button><button type="button" class="sm" data-z="f_18" title="Chữ lớn">Lớn</button>
-      <button type="button" class="sm pri" id="pAll" title="Tag cả nhóm (@All)">@All</button><button type="button" class="sm" id="pClr" title="Bỏ định dạng phần đang chọn">Xóa định dạng</button>
+      <button type="button" class="sm pri" id="pAll" title="Tag cả nhóm (@All)">@All</button><button type="button" class="sm" id="pClr" title="Bỏ định dạng phần đang chọn">Xóa định dạng</button><button type="button" class="sm" id="pWipe">Xóa hết nội dung</button>
      </div>
      <div id="pEd" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung bài" data-ph="Nội dung gửi vào nhóm… (bôi đen chữ rồi bấm B, I, màu…)"></div>
+     <div class="zpv-w"><div class="zpv-t">Xem trước như trên Zalo</div><div class="zpv" id="pPv"></div></div>
      <p class="hint">Bấm <b>@All</b> để tag cả nhóm thật (số hotline phải là trưởng/phó nhóm). Dán nguyên đường link bắt đầu bằng <b>https://</b>: Zalo tự biến thành link bấm được (Zalo không cho gắn link vào chữ khác).</p>
      <div class="row2"><div><input id="pBrief" placeholder="Nhờ AI soạn: ví dụ “thông báo workshop thứ 7, nhấn mạnh quyền lợi”" aria-label="Yêu cầu cho AI"></div><div><button type="button" class="sm" id="pAi">AI soạn / viết lại giúp</button></div></div>
      <label>Ảnh đính kèm <small>– tối đa 9, tự nén cho nhẹ</small></label>
@@ -355,6 +356,12 @@ td select{width:auto;min-height:36px;padding:4px 8px}
 .ed:focus{border-color:#2f6df6;box-shadow:0 0 0 3px rgba(47,109,246,.15)}
 .ed:empty:before{content:attr(data-ph);color:#98a2b3}
 .ed .mn{color:#1d6fe8;background:#e3eeff;border-radius:5px;padding:0 4px;font-weight:600}
+.zpv-w{margin:10px 0;background:#cfe0f5;border-radius:12px;padding:12px}
+.zpv-t{font-size:12px;color:#51627a;margin-bottom:8px;font-weight:600}
+.zpv{background:#e5efff;border-radius:12px;padding:9px 12px;max-width:440px;margin-left:auto;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.4;color:#081c36;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.zpv:empty:before{content:"(chưa có nội dung)";color:#8a99ad}
+.zpv a,.zpv .zl{color:#0068ff;text-decoration:underline}
+.zpv .zm{color:#0068ff;font-weight:500}
 </style>
 
 <script>
@@ -508,7 +515,7 @@ $('#todo').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if
 
 function renderAll(){renderExtra();renderHome();renderCfg();renderFix();renderLeads();if(!$('#v-kb').hidden){renderCats();renderList()}if(!$('#v-exp').hidden)renderExp();showSeed()}
 setInterval(()=>{$('#clock').textContent=new Date().toLocaleString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})},1000);
-renderAll();let v0='home';try{v0=localStorage.getItem('zkb2_view')||'home'}catch(e){}go(v0);
+renderAll();let v0='home';try{v0=localStorage.getItem('zkb2_view')||'home'}catch(e){}setTimeout(()=>go(v0),0);
 
 /* ---------- shared db ---------- */
 const mode=m=>{$('#mode').hidden=!m;$('#mode').textContent=m||''};
@@ -636,7 +643,7 @@ function edGet(){let text='';const raw=[],mentions=[];
  for(const m of detAll(t))if(!ms.some(x=>x.pos===m.pos))ms.push(m);
  return{text:t,styles,mentions:ms.sort((a,b)=>a.pos-b.pos)}}
 const unwrapEl=el=>{while(el.firstChild)el.parentNode.insertBefore(el.firstChild,el);el.remove()};
-function wrapSel(kind,val){const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return toast('Bôi đen chữ cần đổi trước');
+function wrapSel(kind,val){const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return toast('Bấm vào dòng cần đổi, hoặc bôi đen chữ trước');
  const r=sel.getRangeAt(0);if(!ED.contains(r.commonAncestorContainer))return;
  const frag=r.extractContents();frag.querySelectorAll(kind==='c'?'[data-c]':'[data-z]').forEach(unwrapEl);
  const sp=document.createElement('span');sp.dataset[kind]=val;if(kind==='c')sp.style.color=STC[val];else sp.style.fontSize=SZ[val];
@@ -647,8 +654,27 @@ function insertAll(){const sel=getSelection();let r;
  const sp=document.createTextNode(' ');chip.after(sp);const nr=document.createRange();nr.setStartAfter(sp);nr.collapse(true);sel.removeAllRanges();sel.addRange(nr)}
 function clearFmt(){const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return toast('Bôi đen chữ cần bỏ định dạng');
  document.execCommand('removeFormat');ED.querySelectorAll('[data-c],[data-z]').forEach(el=>{if(sel.containsNode(el,true))unwrapEl(el)})}
+const PVF={f_13:'12.5px',f_18:'19px'};
+function renderPv(){try{renderPv0()}catch(e){$('#pPv').textContent='(Không dựng được bản xem trước: '+(e&&e.message||e)+')'}}
+function renderPv0(){const E=edGet(),t=E.text,n=t.length,cut=new Set([0,n]);
+ E.styles.forEach(x=>{cut.add(x.start);cut.add(x.start+x.len)});E.mentions.forEach(m=>{cut.add(m.pos);cut.add(m.pos+m.len)});
+ const pts=[...cut].filter(v=>v>=0&&v<=n).sort((a,b)=>a-b);let h='';
+ for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(a===b)continue;let seg=escH(t.slice(a,b));
+  if(E.mentions.some(m=>m.pos<=a&&m.pos+m.len>=b)){h+='<span class="zm">'+seg+'</span>';continue}
+  seg=seg.replace(/(https?:\/\/[^\s<]+)/g,'<span class="zl">$1</span>');
+  let st='';E.styles.forEach(x=>{if(x.start<=a&&x.start+x.len>=b){if(x.st==='b')st+='font-weight:700;';else if(x.st==='i')st+='font-style:italic;';else if(x.st==='u')st+='text-decoration:underline;';else if(x.st==='s')st+='text-decoration:line-through;';else if(x.st.startsWith('c_'))st+='color:'+(STC[x.st]||'inherit')+';';else if(PVF[x.st])st+='font-size:'+PVF[x.st]+';'}});
+  h+=st?'<span style="'+st+'">'+seg+'</span>':seg}
+ $('#pPv').innerHTML=h}
+let pvT=0;const pvSoon=()=>{clearTimeout(pvT);pvT=setTimeout(renderPv,60)};
+ED.addEventListener('input',pvSoon);$('#pTb').addEventListener('click',pvSoon);
+new MutationObserver(pvSoon).observe(ED,{childList:true,subtree:true,characterData:true,attributes:true});
+renderPv();
+$('#pWipe').onclick=()=>{ED.innerHTML='';ED.focus();renderPv()};
 $('#pTb').addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
+function lineSel(){const sel=getSelection();if(!sel.rangeCount||!sel.isCollapsed||!ED.contains(sel.anchorNode))return;
+ sel.modify('move','backward','paragraphboundary');sel.modify('extend','forward','paragraphboundary')}
 $('#pTb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ED.focus();document.execCommand('styleWithCSS',false,false);
+ if(b.id!=='pAll')lineSel();
  if(b.dataset.f)document.execCommand({b:'bold',i:'italic',u:'underline',s:'strikeThrough'}[b.dataset.f]);
  else if(b.dataset.c)wrapSel('c',b.dataset.c);else if(b.dataset.z)wrapSel('z',b.dataset.z);
  else if(b.id==='pAll')insertAll();else if(b.id==='pClr')clearFmt()});
