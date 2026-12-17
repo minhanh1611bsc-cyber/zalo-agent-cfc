@@ -113,17 +113,20 @@ ${recent ? 'KHÔNG lặp lại ý hoặc câu đã dùng gần đây:\n' + recen
 }
 
 // ---- Hiểu ý người dạy bot khi họ nhắn tự nhiên: gửi vào nhóm / dạy kiến thức / chat thường ----
-export async function adminRoute(text, groupNames, history = []) {
-  if (process.env.AI_MOCK) return { action: 'chat' };
+export async function adminRoute(text, groupNames, history = [], { force = '', kb = [] } = {}) {
+  if (process.env.AI_MOCK) return force === 'teach' ? { action: 'teach', kind: 'faq', question: String(text).slice(0, 60), answer: String(text), replace: kb[0]?.id } : { action: 'chat' };
   const c = cfg();
   const system = `Bạn là bộ phân loại ý định cho tin nhắn của CHỦ bot ${c.botName} (đang nhắn riêng cho bot trên Zalo). Chỉ trả về MỘT đối tượng JSON, không chữ nào khác.
 Các nhóm Zalo bot đang ở (tên chính xác): ${JSON.stringify(groupNames.slice(0, 120))}
 Chọn action:
 1. "post": chủ muốn bot GỬI/NHẮN/ĐĂNG/CHÚC/THÔNG BÁO gì đó vào một hoặc nhiều nhóm (kể cả khi không nói "vào"). JSON: {"action":"post","groups":["tên nhóm chính xác trong danh sách"],"text":"nội dung tin sẽ gửi"}. Nếu chủ đã đưa nguyên văn thì dùng nguyên văn; nếu chỉ nêu ý (ví dụ "chào ngày mới") thì tự viết tin hoàn chỉnh, tự nhiên, thân thiện, xưng "em", văn bản thuần, không markdown, không lời dẫn. Nếu chủ nói tên nhóm gần đúng, chọn nhóm khớp nhất trong danh sách; nếu không chắc nhóm nào hoặc không có nhóm nào khớp, dùng "groups":[] và thêm "ask":"câu hỏi ngắn hỏi lại chủ".
-2. "teach": chủ DẠY bot một kiến thức/quy tắc mới để dùng khi trả lời khách (ví dụ "từ nay học phí khóa A là...", "nhớ rằng ...", "khi khách hỏi X thì trả lời Y"). JSON: {"action":"teach","kind":"faq"|"rule","question":"câu hỏi/tiêu đề ngắn","answer":"nội dung đầy đủ, chính xác như chủ nói"}.
+2. "teach": chủ DẠY bot một kiến thức/quy tắc mới hoặc CẬP NHẬT kiến thức cũ để dùng khi trả lời khách (ví dụ "từ nay học phí khóa A là...", "nhớ rằng ...", "lịch trên là lịch mới nhất, cập nhật lại"). JSON: {"action":"teach","kind":"faq"|"rule","question":"câu hỏi/tiêu đề ngắn","answer":"nội dung đầy đủ, chính xác như chủ nói","replace":"mã mục cũ cần thay (nếu có)"}.
+   - Chủ hay nói tắt: "lịch trên", "như trên", "cái này", "tin vừa rồi". Hãy lấy nội dung thật từ các tin trước trong cuộc trò chuyện (kể cả tin bot vừa gửi) để "answer" TỰ ĐỦ NGHĨA, đọc riêng vẫn hiểu, không còn từ chỉ định như "trên", "này".
+   - Chủ sửa thông tin cũ ("lịch cũ là..., lịch mới là...", "đổi thành...", "cập nhật lại"): áp dụng đúng thay đổi vào nội dung đúng, và nếu có mục trong danh sách dưới đây cùng chủ đề thì điền "replace" bằng mã mục đó (answer là toàn bộ nội dung mới thay thế mục cũ). Không có mục cùng chủ đề thì bỏ "replace".
+   Các mục kiến thức đang có (mã | tiêu đề): ${kb.slice(0, 150).map(x => x.id + ' | ' + String(x.question).replace(/\s+/g, ' ').slice(0, 70)).join('; ') || '(chưa có)'}
 3. "chat": mọi trường hợp khác (hỏi han, trò chuyện, hỏi bot làm được gì, thử bot trả lời...). JSON: {"action":"chat"}.
-Khi phân vân giữa post và chat, hỏi lại bằng post với groups rỗng và "ask". Không bao giờ bịa số liệu CFC khi viết tin.`;
-  const msgs = [...history.slice(-6).map(m => ({ role: m.role, content: String(m.content).slice(0, 800) })), { role: 'user', content: String(text).slice(0, 3000) }];
+Khi phân vân giữa post và chat, hỏi lại bằng post với groups rỗng và "ask". Không bao giờ bịa số liệu CFC khi viết tin.${force === 'teach' ? '\nLƯU Ý: chủ đã dùng lệnh dạy bot, nên BẮT BUỘC chọn action "teach" (trừ khi tin hoàn toàn không có nội dung gì để ghi nhớ thì mới "chat").' : ''}`;
+  const msgs = [...history.slice(-8).map(m => ({ role: m.role, content: String(m.content).slice(0, 2500) })), { role: 'user', content: String(text).slice(0, 3000) }];
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   const merged = []; for (const m of msgs) { if (merged.length && merged.at(-1).role === m.role) merged.at(-1).content += '\n' + m.content; else merged.push({ ...m }); }
   try {

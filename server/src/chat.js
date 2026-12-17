@@ -82,7 +82,7 @@ async function draftFor(g, request, who, uidFrom) {
 
 // ---- lệnh dạy bot ----
 const HELP = () => `Lệnh dạy bot (gõ trong khung chat với số hotline):
-/day câu hỏi | câu trả lời  – thêm kiến thức mới
+/day nội dung  – dạy bot (nhắn tự nhiên, không cần dấu |; có thể nói "lịch trên", "cập nhật lại"). Dạng cũ "/day câu hỏi | câu trả lời" vẫn dùng được
 /quytac nội dung  – thêm một quy tắc cho bot
 /tim từ khóa  – tìm mục kiến thức
 /xem mã  – xem đầy đủ một mục
@@ -185,7 +185,7 @@ async function onGroup(msg) {
 export async function onMessage(msg) {
   if (Number(msg.data.ts) < started - 5000) return;
   if (msg.type === ThreadType.Group) return onGroup(msg);
-  const ref = mediaRef(msg.data), text = (ref ? ref.caption : contentText(msg.data)).trim();
+  const ref = mediaRef(msg.data); let text = (ref ? ref.caption : contentText(msg.data)).trim();
   const threadId = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const reply = t => send(threadId, t);
   if (msg.isSelf) {
@@ -214,15 +214,22 @@ export async function onMessage(msg) {
     } else await reply('Hãy gửi yêu cầu bằng "/dangky" (không kèm mã); quản trị viên sẽ duyệt trên trang web.');
     return;
   }
-  if (text.startsWith('/') && isAdmin(from)) { await reply(await command(text, name, from)); return; }
-  const dr = isAdmin(from) && DRAFTS.get(from);
+  // "/day ..." không có dấu | : không bắt đúng cú pháp nữa, để bot tự hiểu chủ muốn dạy gì (kể cả "lịch trên", "cập nhật lại")
+  let force = '';
+  if (isAdmin(from) && /^\/day\b/i.test(text) && !text.includes('|')) {
+    text = text.replace(/^\/day\s*/i, '').trim(); force = 'teach';
+    if (!text) { await reply('Anh/chị cứ nhắn nội dung cần em ghi nhớ sau chữ /day, ví dụ: /day lịch học offline Hà Nội là Thứ 5 và Thứ 6. Hoặc nhắn thẳng không cần lệnh cũng được ạ.'); return; }
+  }
+  if (!force && text.startsWith('/') && isAdmin(from)) { await reply(await command(text, name, from)); return; }
+  const dr = !force && isAdmin(from) && DRAFTS.get(from);
   if (dr && Date.now() - dr.at < 15 * 60e3 && !/(nhóm|group)/i.test(text)) {
     if (/^(thôi|huỷ|hủy|bỏ|không đăng)/i.test(text)) { DRAFTS.delete(from); await reply('Dạ em bỏ bản nháp rồi ạ.'); return; }
     await reply(await draftFor({ id: dr.groupId, name: dr.name }, `Bản nháp hiện tại:\n${dr.text}\nNgười dạy bot nhận xét/yêu cầu chỉnh: ${text}\nSoạn lại bản mới theo nhận xét.`, name, from)); return;
   }
   if (isAdmin(from)) {
     const th = T(threadId); th.name = name; th.at = Date.now();
-    const route = await adminRoute(text, groupList().map(g => g.name), th.hist);
+    const route = await adminRoute(text, groupList().map(g => g.name), th.hist, { force, kb: kbList().filter(x => x.status === 'on') });
+    if (force && route.action !== 'teach') { await reply('Em chưa hiểu cần ghi nhớ gì ạ. Anh/chị nói rõ giúp em, ví dụ: /day học phí khóa A là 5 triệu.'); return; }
     if (route.action === 'post') {
       const gs = (route.groups || []).map(n => findGroups(n)[0] || groupList().find(g => norm(g.name) === norm(n))).filter(Boolean);
       const body = String(route.text || '').trim();
@@ -235,9 +242,10 @@ export async function onMessage(msg) {
       await reply(msg); return;
     }
     if (route.action === 'teach' && route.answer) {
-      const id = 'z' + uid(), q = String(route.question || short(route.answer)).slice(0, 200);
-      putKb({ id, kind: route.kind === 'rule' ? 'rule' : 'faq', category: route.kind === 'rule' ? 'Quy tắc dạy qua Zalo' : 'Dạy qua Zalo', question: q, answer: String(route.answer), keywords: '', status: 'on', priority: 0, src: 'Zalo – ' + name, createdAt: Date.now() });
-      const msg = `Đã ghi nhớ và dùng ngay (mã ${id}):\n"${q}" → ${route.answer}\n\nSai chỗ nào anh/chị nhắn "/sua ${id} | nội dung đúng" nhé.`;
+      const q = String(route.question || short(route.answer)).slice(0, 200), old = route.replace && D().kb[String(route.replace).trim()];
+      const id = old ? old.id : 'z' + uid();
+      putKb({ ...(old || {}), id, kind: route.kind === 'rule' ? 'rule' : (old?.kind || 'faq'), category: old?.category || (route.kind === 'rule' ? 'Quy tắc dạy qua Zalo' : 'Dạy qua Zalo'), question: old ? old.question : q, answer: String(route.answer), keywords: old?.keywords || '', status: 'on', priority: old?.priority || 0, src: old?.src || 'Zalo – ' + name, note: old ? 'Cập nhật qua Zalo bởi ' + name : undefined, prevAnswer: old ? old.answer : undefined, createdAt: old?.createdAt || Date.now() });
+      const msg = `${old ? 'Đã CẬP NHẬT mục' : 'Đã ghi nhớ và dùng ngay, mã'} ${id}:\n"${old ? old.question : q}" → ${route.answer}\n\n${old ? 'Nội dung cũ đã được thay bằng nội dung mới.' : 'Thêm mới.'} Sai chỗ nào anh/chị cứ nhắn lại cách sửa, hoặc "/sua ${id} | nội dung đúng".`;
       th.hist.push({ role: 'user', content: text }, { role: 'assistant', content: msg });
       await reply(msg); return;
     }
