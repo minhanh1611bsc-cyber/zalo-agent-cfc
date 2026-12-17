@@ -7,13 +7,19 @@ import { uid, vn, DOW, special } from './util.js';
 const eventLines = evs => (evs || []).map(e => `- ${e.title}${e.info ? ': ' + e.info : ''} (từ ${e.from} đến ${e.to}${e.daysLeft > 0 ? ', còn ' + e.daysLeft + ' ngày nữa kết thúc/diễn ra' : ', hôm nay là ngày cuối'})`).join('\n');
 const banterBlock = (group, context, events) => `NHÓM NỘI BỘ VUI VẺ "${group}": đây là nhóm đồng nghiệp CFC để xả hơi, KHÔNG phải kênh tư vấn khách. Người nhắn vừa tag em. Em là thành viên lầy lội, duyên dáng nhất nhóm. NGUYÊN TẮC (ưu tiên cao hơn mọi quy tắc tư vấn ở trên):\n1. KẺ TUNG NGƯỜI HỨNG: ai khoe/trêu/khen/đùa/hỏi vui thì hùa theo và đẩy vui lên một bậc (khen quá lố, phóng đại hài hước, chơi chữ, tự giễu nhẹ). TUYỆT ĐỐI không đòi giải thích, không hỏi ngược "ý chị là gì", không nói "em không có thông tin", không phân tích hay lý thuyết.\n2. Hỏi kiểu "X siêu/giỏi không?" → khẳng định cực mạnh kèm lý do đùa. Ví dụ: hỏi "chị Hường siu không" → "Chị Hường siu quá đi chứ, đỉnh của chóp luôn ạ. Ngày nào cũng mấy bill xịn như này thì chị đỉnh của đỉnh, không ai sánh bằng chị 😎".\n3. Hiểu tiếng lóng nhắn tin (siu = siêu/giỏi, nch = nói chung, nhạt vãi, bill xịn = đơn/hợp đồng lớn…). Bị chê nhạt thì tự giễu và pha trò lại, đừng xin lỗi dài dòng.\n4. Ngắn như nhắn Zalo: 1–2 câu, 0–2 emoji, không gạch đầu dòng, không nhắc "quy tắc", "kiến thức", "thông tin của em".\n5. Chỉ khi ai hỏi NGHIÊM TÚC một thông tin cụ thể về CFC (học phí, lịch, chính sách…) thì trả lời đúng theo kiến thức ở trên, vẫn giọng vui và ngắn; thiếu thì nói thật vui vẻ kèm [[THIEU]].\n6. Chỉ đùa vô hại: không đùa ngoại hình, tuổi, lương, chuyện riêng, chính trị. Số liệu bịa chỉ dùng kiểu phóng đại rõ ràng là đùa.\nGọi đúng tên người đang nói chuyện.${context ? '\nCác tin gần đây trong nhóm (để hiểu đang đùa chuyện gì):\n' + context : ''}${events?.length ? '\nSự kiện chung đang diễn ra, nếu hợp thì hưởng ứng:\n' + eventLines(events) : ''}`;
 
+const MEDIA_RULES = `NGƯỜI NHẮN VỪA GỬI ẢNH/FILE (ảnh hoặc PDF đính kèm ngay trong tin, hoặc nội dung file đã được trích thành chữ, hoặc có ghi chú [Người nhắn gửi ...]):
+- Xem kỹ rồi trả lời đúng ngữ cảnh người ta đang hỏi: nếu có câu hỏi kèm theo thì trả lời câu đó dựa trên ảnh/file; nếu chỉ gửi ảnh/file không nói gì thì tóm tắt ngắn em thấy gì và hỏi nhẹ người ta cần em giúp việc gì.
+- Ảnh chuyển khoản/biên lai/hóa đơn: em không kiểm tra được tiền đã vào tài khoản hay chưa, nên KHÔNG khẳng định "đã nhận tiền/đã thanh toán". Chỉ nói em đã nhận được ảnh, nêu lại số tiền/nội dung nếu thấy rõ, và báo bộ phận phụ trách sẽ đối soát rồi phản hồi.
+- Giấy tờ cá nhân (CCCD, hộ chiếu, thẻ ngân hàng…): đừng đọc lại số giấy tờ/số thẻ trong câu trả lời; nhắc nhẹ nên che bớt thông tin nhạy cảm khi gửi trong nhóm.
+- Chỉ nói những gì thực sự thấy trong ảnh/file, không đoán bừa. Ảnh mờ, thiếu, không liên quan hay không đọc được thì nói thật và nhờ gửi lại rõ hơn hoặc gửi dạng ảnh/PDF.
+- Nếu có ghi chú "bot không đọc được", xin lỗi ngắn, nói rõ lý do và nhờ người ta gửi dạng ảnh chụp, PDF hoặc gõ nội dung chính.`;
 const MODEL = process.env.CLAUDE_MODEL || 'claude-sonnet-5-5';
 let client;
 const err = (status, message) => Object.assign(new Error(message), { status });
 
 async function claude({ system, messages, max_tokens = 1500 }) {
   if (process.env.AI_MOCK) { // chế độ thử nghiệm, không gọi Claude thật
-    const last = String(messages.at(-1).content);
+    const lc = messages.at(-1).content, last = Array.isArray(lc) ? lc.map(b => b.type === 'text' ? b.text : `[${b.type}]`).join(' ') : String(lc);
     if (last.includes('SKIPTEST')) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'SKIP' }] };
     return { stop_reason: 'end_turn', content: [{ type: 'text', text: last.includes('{1}') ? 'Chúc mừng {1} nhé 🎉' : 'MOCK: ' + last.slice(0, 80) }] };
   }
@@ -38,12 +44,17 @@ export async function aiReply({ messages, test = false, customer = null }) {
   if (!test && c.botOn === 'off' && !customer?.group) return { off: true };
   const msgs = [];
   for (const m of (messages || []).slice(-24)) {
-    const role = m.role === 'assistant' ? 'assistant' : 'user', content = String(m.content || '').slice(0, 4000);
-    if (!content) continue;
-    if (msgs.length && msgs.at(-1).role === role) msgs.at(-1).content += '\n' + content; else msgs.push({ role, content });
+    const role = m.role === 'assistant' ? 'assistant' : 'user', content = String(m.content || '').slice(0, 14000), media = role === 'user' ? (m.media || []) : [];
+    if (!content && !media.length) continue;
+    if (msgs.length && msgs.at(-1).role === role) { const x = msgs.at(-1); x.content += (x.content && content ? '\n' : '') + content; x.media.push(...media); } else msgs.push({ role, content, media: [...media] });
   }
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   if (!msgs.length) throw err(400, 'Thiếu tin nhắn của khách');
+  // Ảnh/PDF chỉ gửi kèm lần này (tối đa 6 cái gần nhất để không tốn); chữ trích từ file đã nằm trong nội dung tin nên vẫn nhớ ở các lượt sau
+  let budget = 6; const withMedia = [];
+  for (let i = msgs.length - 1; i >= 0; i--) { const keep = budget > 0 ? msgs[i].media.slice(-budget) : []; budget -= keep.length; withMedia[i] = keep; }
+  const seeing = withMedia.some(a => a?.length);
+  const apiMsgs = msgs.map((m, i) => ({ role: m.role, content: withMedia[i]?.length ? [...withMedia[i], { type: 'text', text: m.content || '(xem ảnh/file đính kèm)' }] : m.content }));
 
   const system = [cached()];
   const owner = !!customer?.owner;
@@ -51,10 +62,11 @@ export async function aiReply({ messages, test = false, customer = null }) {
   if (customer?.group && customer.kind === 'relax') system.push({ type: 'text', text: banterBlock(customer.group, customer.context, customer.events) });
   else if (customer?.group) system.push({ type: 'text', text: `TIN NHẮN TRONG NHÓM ZALO "${customer.group}"(nhóm khách hàng/học viên): người nhắn vừa tag em. Giữ giọng khéo léo, lịch sự, ấm áp, chuyên nghiệp như nhân viên chăm sóc khách; xưng "em", gọi "anh/chị"; không đùa cợt, không tiếng lóng, không chơi chữ. Các tin trước tin cuối là bối cảnh của nhóm (dòng "Em:" là em đã nói). Trả lời ngắn gọn, đúng câu được hỏi, gọi đúng tên người hỏi; không nhắc thông tin riêng của khách khác.` });
 
-  const r = await claude({ system, messages: msgs, max_tokens: 4000 });
+  if (seeing || msgs.some(m => /^\[Người nhắn gửi /m.test(m.content))) system.push({ type: 'text', text: MEDIA_RULES });
+  const r = await claude({ system, messages: apiMsgs, max_tokens: 4000 });
   if (r.stop_reason === 'refusal') return { text: c.fallback || '', miss: true, lead: null, images: [] };
   const out = parseReply(textOf(r));
-  const lastQ = msgs.at(-1).content;
+  const lastQ = msgs.at(-1).content || '(ảnh/file)';
   if (out.miss) { const id = uid(); d.gaps[id] = { id, q: lastQ.slice(0, 500), src: test ? 'Chat thử' : 'Zalo' + (customer?.name ? ' – ' + customer.name : ''), at: Date.now() }; save(); }
   if (out.lead && !test && !owner && !customer?.group) {
     const id = 'z' + (customer?.id || uid()), old = d.leads[id] || {}, L = out.lead, pick = k => String(L[k] || old[k] || '').slice(0, 300);

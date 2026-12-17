@@ -6,10 +6,11 @@ import { loadImages } from './images.js';
 import { onGroupMessage, remember, groupContext, eventsFor } from './vibe.js';
 import { log, norm, uid } from './util.js';
 import { capture } from './fwd.js';
+import { mediaRef, loadMedia } from './media.js';
 
 const DEBOUNCE_MS = 5000, HISTORY_TTL = 12 * 3600e3;
 const threads = new Map();
-const T = id => { let t = threads.get(id); if (!t) threads.set(id, t = { hist: [], at: 0, pauseUntil: 0, pending: [], sent: [] }); return t; };
+const T = id => { let t = threads.get(id); if (!t) threads.set(id, t = { hist: [], at: 0, pauseUntil: 0, pending: [], media: [], sent: [] }); return t; };
 setInterval(() => { const n = Date.now(); for (const [k, t] of threads) if (n - t.at > HISTORY_TTL) threads.delete(k); }, 3600e3).unref();
 const started = Date.now();
 const isAdmin = id => (D().cfg.adminIds || []).includes(String(id));
@@ -29,6 +30,26 @@ function contentText(d) {
   }
   return '';
 }
+
+// Đọc ảnh/file → { text: ghi chú + chữ trích từ file, media: khối ảnh/PDF cho Claude }
+async function readRefs(refs) {
+  const out = { text: '', media: [] };
+  for (const ref of refs.slice(0, 4)) {
+    const m = await loadMedia(ref);
+    out.text += (out.text ? '\n' : '') + m.note + (ref.caption ? '\n' + ref.caption : '') + (m.text ? '\n--- Nội dung file ---\n' + m.text + '\n--- hết file ---' : '');
+    out.media.push(...m.blocks);
+  }
+  return out;
+}
+// Trong nhóm: ảnh/file gửi trước rồi mới tag bot ("em xem giúp ảnh này") → nhớ tạm 5 phút, chỉ tải khi có người tag
+const recentMedia = new Map();
+function keepRecent(gid, from, ref) { const l = (recentMedia.get(gid) || []).filter(x => Date.now() - x.at < 300e3); l.push({ from, ref, at: Date.now() }); recentMedia.set(gid, l.slice(-5)); }
+function takeRecent(gid, from) {
+  const l = (recentMedia.get(gid) || []).filter(x => Date.now() - x.at < 300e3), mine = l.filter(x => x.from === from);
+  const pick = mine.length ? mine : l.filter(x => Date.now() - x.at < 120e3).slice(-1);
+  recentMedia.set(gid, l.filter(x => !pick.includes(x))); return pick.map(x => x.ref);
+}
+const dropMedia = hist => { for (const h of hist) if (h.media) delete h.media; };
 
 async function send(threadId, text, type = ThreadType.User, quote) {
   const t = T(threadId); t.sent.push(text.trim()); if (t.sent.length > 10) t.sent.shift();
@@ -113,8 +134,8 @@ async function command(text, who, uidFrom) {
 
 async function answer(threadId) {
   const t = T(threadId); if (!t.pending.length) return;
-  t.hist.push({ role: 'user', content: t.pending.join('\n') }); t.pending = [];
-  if (Date.now() < t.pauseUntil || cfg().botOn === 'off') return;
+  t.hist.push({ role: 'user', content: t.pending.join('\n'), media: t.media }); t.pending = []; t.media = [];
+  if (Date.now() < t.pauseUntil || cfg().botOn === 'off') { dropMedia(t.hist); return; }
   try {
     Z.api?.sendTypingEvent(threadId, ThreadType.User).catch(() => {});
     const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: threadId, name: t.name, owner: isAdmin(threadId) } });
@@ -125,25 +146,30 @@ async function answer(threadId) {
     log('→', t.name || threadId, r.miss ? '(thiếu thông tin)' : '', r.text.slice(0, 80).replace(/\n/g, ' '));
     if (!isAdmin(threadId)) event('khach', `Đã trả lời ${t.name || threadId}${r.miss ? ' (thiếu thông tin)' : ''}${r.lead ? ' · có thông tin liên hệ' : ''}`);
   } catch (e) { log('Lỗi trả lời', threadId, e.message); event('loi', `Lỗi trả lời ${t.name || threadId}: ${e.message}`); }
+  finally { dropMedia(t.hist); }
 }
 
 // ---- nhóm: chỉ trả lời khi có người tag số hotline (và nhóm đó được bật) ----
 async function onGroup(msg) {
   const ownId = Z.ownId, gid = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const ms = msg.data.mentions || [], tagged = ms.some(m => String(m.uid) === ownId);
-  let text = contentText(msg.data);
+  const ref = mediaRef(msg.data);
+  let text = ref ? ref.caption : contentText(msg.data);
   if (!msg.isSelf && text) { remember(gid, name || 'Ai đó', from, text); }
   if (msg.isSelf) return;
   if (D().groups[gid]?.fwdSource === 'on') capture(msg).catch(e => log('Chuyển tiếp: không lưu được tin:', e.message));
   if (D().groups[gid] && D().groups[gid].name !== msg.data.groupName && msg.data.groupName) { /* tên nhóm đổi: sẽ cập nhật khi đồng bộ */ }
   const g = D().groups[gid];
-  if (!tagged) { if (text) onGroupMessage(gid, name || 'bạn', from, text, false).catch(() => {}); return; }
+  if (!tagged) { if (ref) keepRecent(gid, from, ref); else if (text) onGroupMessage(gid, name || 'bạn', from, text, false).catch(() => {}); return; }
   if (g?.replyTag === 'off' || cfg().groupReply === 'off' || cfg().botOn === 'off') { event('nhom', `Bị tag ở "${g?.name || gid}" nhưng nhóm này đang TẮT trả lời`, gid); return; }
   for (const m of [...ms].sort((x, y) => y.pos - x.pos)) text = text.slice(0, m.pos) + text.slice(m.pos + m.len);
-  text = text.trim() || '(tag em nhưng không nói gì)';
+  const refs = ref ? [ref] : takeRecent(gid, from);
+  text = text.trim() || (refs.length ? '(tag em và gửi kèm ảnh/file)' : '(tag em nhưng không nói gì)');
   const t = T(gid); t.at = Date.now();
-  t.hist.push({ role: 'user', content: (name ? name + ': ' : '') + text });
-  log('← nhóm', g?.name || gid, '|', name, text.slice(0, 80));
+  let seen = { text: '', media: [] };
+  if (refs.length) { Z.api?.sendTypingEvent(gid, ThreadType.Group).catch(() => {}); seen = await readRefs(refs.map(r => ({ ...r, caption: '' }))); }
+  t.hist.push({ role: 'user', content: (name ? name + ': ' : '') + text + (seen.text ? '\n' + seen.text : ''), media: seen.media });
+  log('← nhóm', g?.name || gid, '|', name, text.slice(0, 80), refs.length ? `(+${refs.length} ảnh/file)` : '');
   try {
     const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: from, name, owner: isAdmin(from), group: g?.name || 'nhóm Zalo', kind: g?.vibe === 'on' ? 'relax' : 'khach', context: groupContext(gid), events: eventsFor(gid) } });
     if (r.off || !r.text) return;
@@ -153,12 +179,13 @@ async function onGroup(msg) {
     event('nhom', `Đã trả lời ${name || 'ai đó'} ở "${g?.name || gid}"`, gid);
     log('→ nhóm', g?.name || gid, r.text.slice(0, 80).replace(/\n/g, ' '));
   } catch (e) { log('Lỗi trả lời nhóm', gid, e.message); event('loi', `Lỗi trả lời ở nhóm ${g?.name || gid}: ${e.message}`, gid); }
+  finally { dropMedia(t.hist); }
 }
 
 export async function onMessage(msg) {
   if (Number(msg.data.ts) < started - 5000) return;
   if (msg.type === ThreadType.Group) return onGroup(msg);
-  const text = contentText(msg.data).trim();
+  const ref = mediaRef(msg.data), text = (ref ? ref.caption : contentText(msg.data)).trim();
   const threadId = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const reply = t => send(threadId, t);
   if (msg.isSelf) {
@@ -169,6 +196,12 @@ export async function onMessage(msg) {
     if (h > 0) { t.pauseUntil = Date.now() + h * 3600e3; log('Nhân viên nhắn tay với', threadId, '– bot tạm im', h, 'giờ'); }
     if (text) t.hist.push({ role: 'assistant', content: text });
     return;
+  }
+  if (ref) { // khách gửi ảnh/file: tải về, đọc, gộp với tin chữ gửi liền sau (chờ vài giây) rồi trả lời một lần
+    const t = T(threadId); t.name = name; t.at = Date.now();
+    const seen = await readRefs([ref]); t.pending.push(seen.text); t.media.push(...seen.media);
+    clearTimeout(t.timer); t.timer = setTimeout(() => answer(threadId), DEBOUNCE_MS);
+    log('←', name || threadId, ref.kind === 'image' ? '[ảnh]' : `[file ${ref.name}]`); return;
   }
   if (!text) return;
   if (/^\/dangky\b/i.test(text)) {
