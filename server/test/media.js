@@ -70,6 +70,12 @@ ok(sent.length === 1 && !/\[image\]/.test(sent[0].m.msg), 'nhóm: ảnh đã dù
 sent.length = 0;
 await grp('6', { ...photoMsg('https://z.vn/a.jpg', '@Hotline đây là gì ạ'), mentions: [{ uid: '999', pos: 0, len: 8 }] });
 ok(sent.length === 1 && /\[image\]/.test(sent[0].m.msg), 'nhóm: ảnh kèm chú thích có tag bot → trả lời ngay');
+// hồ sơ khách: ghi lại khách đã nhắn gì
+d.leads.z90 = { id: 'z90', name: 'Chị Mỹ', phone: '0934', status: 'Đồng ý được liên hệ', createdAt: Date.now() };
+await priv({ msgType: 'webchat', content: 'bên em có lớp quản trị thuế cho doanh nghiệp nhỏ không' }, '90'); await new Promise(r => setTimeout(r, 5600));
+await priv({ msgType: 'webchat', content: 'học phí bao nhiêu vậy' }, '90'); await new Promise(r => setTimeout(r, 5600));
+const lc = d.leads.z90.chat || [];
+ok(lc.filter(x => x.r === 'k').length === 2 && lc.filter(x => x.r === 'b').length === 2 && /quản trị thuế/.test(lc[0].t) && lc.at(-2).t === 'học phí bao nhiêu vậy' && lc.at(-1).at, 'hồ sơ khách ghi lại từng tin khách nhắn và bot trả lời');
 // dạy bot tự nhiên: "/day" không có dấu | vẫn hiểu, và cập nhật mục cũ thay vì tạo trùng
 d.cfg.adminIds = ['500']; d.kb.k1 = { id: 'k1', kind: 'faq', question: 'Lịch học Hà Nội', answer: 'Thứ 7 và Chủ nhật', status: 'on' };
 sent.length = 0; const nb = Object.keys(d.kb).length;
