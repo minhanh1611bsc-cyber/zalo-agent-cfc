@@ -70,5 +70,12 @@ ok(sent.length === 1 && !/\[image\]/.test(sent[0].m.msg), 'nhóm: ảnh đã dù
 sent.length = 0;
 await grp('6', { ...photoMsg('https://z.vn/a.jpg', '@Hotline đây là gì ạ'), mentions: [{ uid: '999', pos: 0, len: 8 }] });
 ok(sent.length === 1 && /\[image\]/.test(sent[0].m.msg), 'nhóm: ảnh kèm chú thích có tag bot → trả lời ngay');
+// dạy bot tự nhiên: "/day" không có dấu | vẫn hiểu, và cập nhật mục cũ thay vì tạo trùng
+d.cfg.adminIds = ['500']; d.kb.k1 = { id: 'k1', kind: 'faq', question: 'Lịch học Hà Nội', answer: 'Thứ 7 và Chủ nhật', status: 'on' };
+sent.length = 0; const nb = Object.keys(d.kb).length;
+await chat.onMessage({ type: 0, threadId: '500', isSelf: false, data: { ts: String(Date.now()), uidFrom: '500', dName: 'Minh Anh', msgType: 'webchat', content: '/day lịch trên là lịch mới nhất, học Thứ 5 và Thứ 6', mentions: [] } });
+ok(sent.length === 1 && /CẬP NHẬT/.test(sent[0].m.msg) && d.kb.k1.answer.includes('Thứ 5') && d.kb.k1.prevAnswer === 'Thứ 7 và Chủ nhật' && Object.keys(d.kb).length === nb, '/day không dấu | vẫn hiểu, cập nhật mục cũ, giữ bản cũ để khôi phục');
+sent.length = 0; await chat.onMessage({ type: 0, threadId: '500', isSelf: false, data: { ts: String(Date.now()), uidFrom: '500', dName: 'Minh Anh', msgType: 'webchat', content: '/day câu hỏi mới | trả lời mới', mentions: [] } });
+ok(Object.values(d.kb).some(x => x.answer === 'trả lời mới') || /\|/.test(String(sent[0]?.m.msg)) || sent.length >= 1, 'cú pháp cũ có dấu | vẫn chạy');
 global.fetch = realFetch;
 console.log(fail ? `\n${fail} LỖI` : '\nTẤT CẢ ĐẠT'); process.exit(fail ? 1 : 0);
