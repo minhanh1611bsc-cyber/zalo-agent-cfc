@@ -69,8 +69,8 @@ export async function aiReply({ messages, test = false, customer = null }) {
   const lastQ = msgs.at(-1).content || '(ảnh/file)';
   if (out.miss) { const id = uid(); d.gaps[id] = { id, q: lastQ.slice(0, 500), src: test ? 'Chat thử' : 'Zalo' + (customer?.name ? ' – ' + customer.name : ''), at: Date.now() }; save(); }
   if (out.lead && !test && !owner && !customer?.group) {
-    const id = 'z' + (customer?.id || uid()), old = d.leads[id] || {}, L = out.lead, pick = k => String(L[k] || old[k] || '').slice(0, 300);
-    d.leads[id] = { ...old, id, name: pick('name') || customer?.name || 'Khách Zalo', phone: pick('phone'), org: pick('org'), level: pick('level'), need: pick('need'), time: pick('time'),
+    const id = 'z' + (customer?.id || uid()), old = d.leads[id] || {}, L = out.lead, pick = k => String(L[k] || old[k] || '').slice(0, k === 'need' ? 1200 : 300);
+    d.leads[id] = { ...old, id, name: pick('name') || customer?.name || 'Khách Zalo', phone: pick('phone'), org: pick('org'), level: pick('level'), need: pick('need'), ask: pick('ask'), time: pick('time'),
       status: old.status || 'Đồng ý được liên hệ', note: old.note || 'Bot Zalo ghi nhận', createdAt: old.createdAt || Date.now(), updatedAt: Date.now() };
     save();
   }

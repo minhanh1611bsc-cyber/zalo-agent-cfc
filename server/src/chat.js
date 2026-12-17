@@ -132,15 +132,26 @@ async function command(text, who, uidFrom) {
   }
 }
 
+// Ghi lại những gì khách đã nhắn (và bot trả lời) vào hồ sơ khách, để tư vấn viên đọc là biết khách cần gì
+function logLead(id, t, said, bot) {
+  const L = D().leads['z' + id]; if (!L) return;
+  const cut = s => String(s || '').replace(/--- Nội dung file ---[\s\S]*?--- hết file ---/g, '[nội dung file đã bỏ bớt]').slice(0, 800);
+  const at = Date.now();
+  if (!L.chat) L.chat = t.hist.slice(0, -2).slice(-20).map(h => ({ r: h.role === 'user' ? 'k' : 'b', t: cut(h.content) })).filter(x => x.t);
+  L.chat.push({ r: 'k', t: cut(said), at }, { r: 'b', t: cut(bot), at });
+  L.chat = L.chat.slice(-80); save();
+}
 async function answer(threadId) {
   const t = T(threadId); if (!t.pending.length) return;
-  t.hist.push({ role: 'user', content: t.pending.join('\n'), media: t.media }); t.pending = []; t.media = [];
+  const said = t.pending.join('\n');
+  t.hist.push({ role: 'user', content: said, media: t.media }); t.pending = []; t.media = [];
   if (Date.now() < t.pauseUntil || cfg().botOn === 'off') { dropMedia(t.hist); return; }
   try {
     Z.api?.sendTypingEvent(threadId, ThreadType.User).catch(() => {});
     const r = await aiReply({ messages: t.hist.slice(-20), customer: { id: threadId, name: t.name, owner: isAdmin(threadId) } });
     if (r.off || !r.text) return;
     t.hist.push({ role: 'assistant', content: r.text });
+    logLead(threadId, t, said, r.text);
     await send(threadId, r.text);
     if (r.images?.length) await sendKbImages(threadId, ThreadType.User, r.images);
     log('→', t.name || threadId, r.miss ? '(thiếu thông tin)' : '', r.text.slice(0, 80).replace(/\n/g, ' '));

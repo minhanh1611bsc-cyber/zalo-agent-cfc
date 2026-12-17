@@ -32,7 +32,7 @@ export const routes = {
   'POST /api/data': ({ body: b }) => {
     const d = D();
     switch (b.op) {
-      case 'put': { if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); d[b.col][b.item.id] = b.item; break; }
+      case 'put': { if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); if (b.col === 'leads' && d.leads[b.item.id]?.chat) b.item.chat = d.leads[b.item.id].chat; /* bot đang ghi thêm tin nhắn: không để bản cũ trên web ghi đè */ d[b.col][b.item.id] = b.item; break; }
       case 'bulk': { if (!COLS.includes(b.col) || !Array.isArray(b.items)) throw bad('Dữ liệu không hợp lệ'); for (const it of b.items) if (it?.id) d[b.col][it.id] = it; break; }
       case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); delete d[b.col][b.id]; break; }
       case 'cfg': { d.cfg = { ...(b.cfg || {}), adminIds: d.cfg.adminIds || [] }; break; }
