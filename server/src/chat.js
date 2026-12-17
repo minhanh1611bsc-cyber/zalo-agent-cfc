@@ -165,6 +165,7 @@ async function onGroup(msg) {
   const ownId = Z.ownId, gid = msg.threadId, from = String(msg.data.uidFrom), name = msg.data.dName || '';
   const ms = msg.data.mentions || [], tagged = ms.some(m => String(m.uid) === ownId);
   const ref = mediaRef(msg.data);
+  if (!ref && msg.data.content && typeof msg.data.content === 'object') log('Tin nhóm dạng', msg.data.msgType || '?', 'không phải ảnh/file; các trường:', Object.keys(msg.data.content).join(','));
   let text = ref ? ref.caption : contentText(msg.data);
   if (!msg.isSelf && text) { remember(gid, name || 'Ai đó', from, text); }
   if (msg.isSelf) return;

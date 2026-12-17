@@ -10,10 +10,17 @@ const jparse = s => { try { return typeof s === 'string' ? JSON.parse(s) : (s ||
 export function mediaRef(data) {
   const c = data?.content, type = String(data?.msgType || '');
   if (!c || typeof c !== 'object') return null;
-  const kind = /photo/i.test(type) ? 'image' : /file/i.test(type) ? 'file' : '';
+  const p = jparse(c.params);
+  // Ảnh/file: theo loại tin, hoặc (phòng khi Zalo đổi tên loại, nhất là ảnh có chú thích) theo hình dạng dữ liệu
+  let kind = /photo|image/i.test(type) ? 'image' : /file/i.test(type) ? 'file' : '';
+  if (!kind && !/link|recommend|sticker|gif|video|voice|card|todo|poll|note/i.test(type)) {
+    if (p.hd || p.rawUrl || (p.width && p.height) || /^image\//i.test(String(c.type || ''))) kind = 'image';
+    else if (p.fileName || p.fileSize || /^https?:\/\/[^ ]*(\/file|download)/i.test(String(c.href || '')) && p.fileSize) kind = 'file';
+  }
   if (!kind) return null;
-  const p = jparse(c.params), url = String(p.hd || c.href || c.normalUrl || '');
-  if (!/^https:\/\//i.test(url)) return null;
+  let url = String(p.hd || p.rawUrl || c.href || c.normalUrl || '');
+  if (/^http:\/\//i.test(url)) url = 'https://' + url.slice(7);
+  if (!/^https:\/\//i.test(url)) { log('Tin', type || '?', 'trông như ảnh/file nhưng không có đường dẫn tải; các trường:', Object.keys(c).join(','), '| params:', Object.keys(p).join(',')); return null; }
   const name = String(c.title || p.fileName || '').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120);
   return { kind, url, name: kind === 'file' ? (name || 'tep') : '', caption: kind === 'image' ? String(c.title || '').trim() : '' };
 }
