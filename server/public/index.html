@@ -201,6 +201,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
      <label for="l_need">Vấn đề khách đang gặp</label><textarea id="l_need" rows="3"></textarea>
      <label for="l_ask">Cần giải đáp</label><input id="l_ask" placeholder="học phí / lịch học / online-offline / giảng viên…">
      <div class="row2"><div><label for="l_status">Tình trạng</label><select id="l_status"></select></div><div><label for="l_owner">Người phụ trách</label><input id="l_owner"></div></div>
+     <details id="l_chatBox" open><summary>Khách đã nhắn gì (tự ghi từ cuộc chat Zalo)</summary><div id="l_chat" class="hint" style="max-height:340px;overflow:auto;margin-top:8px"></div></details>
      <label for="l_note">Bước tiếp theo / ghi chú</label><textarea id="l_note" rows="2"></textarea>
      <div class="acts"><button class="pri">Lưu</button><button type="button" id="lCopy">Sao chép tóm tắt lead</button><button type="button" class="dan" id="lDel" hidden>Xóa</button></div><p class="hint" id="lMeta"></p>
     </form>
@@ -483,7 +484,8 @@ const LF=['name','phone','org','level','n','time','need','ask','status','owner',
 $('#lSt').innerHTML='<option value="">Mọi tình trạng</option>'+LST.map(s=>`<option>${s}</option>`).join('');$('#l_status').innerHTML=LST.map(s=>`<option>${s}</option>`).join('');
 function renderLeads(){const q=norm($('#lq').value),s=$('#lSt').value;const rows=LEADS.filter(l=>(!s||l.status===s)&&(!q||norm(LF.map(k=>l[k]).join(' ')).includes(q))).sort((a,b)=>b.createdAt-a.createdAt);
  $('#lList').innerHTML=rows.length?rows.map(l=>`<button class="item card" data-l="${esc(l.id)}" aria-current="${lsel===l.id}"><b>${esc(l.name)} ${l.phone?'· '+esc(l.phone):''}</b><p>${esc([l.level,l.need].filter(Boolean).join(' — '))}</p><span class="tag ${/Đã/.test(l.status)?'g':''}">${esc(l.status)}</span><span class="tag off">${esc(fmt(l.createdAt))}</span></button>`).join(''):'<div class="empty">Chưa ghi nhận khách nào.</div>'}
-function openLead(id){lsel=id;const l=LEADS.find(x=>x.id===id);$('#lT').textContent=l?'Sửa thông tin khách':'Ghi nhận khách mới';LF.forEach(k=>$('#l_'+k).value=l?l[k]||'':(k==='status'?LST[0]:''));$('#lDel').hidden=!l;$('#lMeta').textContent=l?'Cập nhật: '+fmt(l.updatedAt):'';renderLeads()}
+function openLead(id){lsel=id;const l=LEADS.find(x=>x.id===id);$('#lT').textContent=l?'Sửa thông tin khách':'Ghi nhận khách mới';LF.forEach(k=>$('#l_'+k).value=l?l[k]||'':(k==='status'?LST[0]:''));$('#lDel').hidden=!l;$('#lMeta').textContent=l?'Cập nhật: '+fmt(l.updatedAt):'';leadChat(l);renderLeads()}
+function leadChat(l){const c=l?.chat||[];$('#l_chat').innerHTML=c.length?c.map(m=>`<div style="margin:6px 0;padding:8px 10px;border-radius:10px;${m.r==='k'?'background:#e8f0fe;color:#111':'background:#f1f3f5;color:#555'}"><b>${m.r==='k'?esc(l.name||'Khách'):'Bot'}</b>${m.at?' <small>'+esc(fmt(m.at))+'</small>':''}<br>${esc(m.t).replace(/\n/g,'<br>')}</div>`).join(''):'Chưa có nội dung chat được ghi (khách nhập tay hoặc chưa nhắn sau bản cập nhật này).'}
 $('#lList').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)openLead(b.dataset.l)});$('#lNew').onclick=()=>{openLead(null);$('#l_name').focus()};
 ['#lq','#lSt'].forEach(s=>$(s).addEventListener('input',renderLeads));
 $('#lF').addEventListener('submit',async e=>{e.preventDefault();const old=LEADS.find(x=>x.id===lsel)||{};const l={...old,id:old.id||uid(),createdAt:old.createdAt||Date.now()};LF.forEach(k=>l[k]=$('#l_'+k).value.trim());try{await put('leads',l);lsel=l.id;toast('Đã lưu khách')}catch(er){fail(er)}});
