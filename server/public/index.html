@@ -115,7 +115,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
  </nav>
 </aside>
 <div>
- <div class="topbar"><div><b id="tbName">Đồng hành Cfc</b><span class="chip" id="tbOn">0 mục đang dùng</span><span class="chip r" id="tbFix" hidden></span><span class="chip" id="tbBot"></span></div><div style="display:flex;gap:10px;align-items:center"><span class="hint" id="clock"></span><button class="sm" id="logout" type="button">Đăng xuất</button></div></div>
+ <div class="topbar"><div><b id="tbName">Đồng hành Cfc</b><span class="chip" id="tbOn">0 mục đang dùng</span><span class="chip r" id="tbFix" hidden></span><span class="chip" id="tbBot"></span><span class="chip" id="tbAi" role="button" tabindex="0" style="cursor:pointer" title="Bấm để xem chi phí Claude"></span></div><div style="display:flex;gap:10px;align-items:center"><span class="hint" id="clock"></span><button class="sm" id="logout" type="button">Đăng xuất</button></div></div>
  <main>
   <div class="banner" id="mode" hidden></div>
   <div class="banner" id="seedBox" hidden><b>Kho đang trống.</b> Nạp bộ kiến thức đã dạy bot (Q&amp;A khóa Quản trị tài chính toàn diện + Q&amp;A dịch vụ, <span id="seedN">120</span> mục)?<div class="acts"><button class="pri" id="seedGo">Nạp bộ kiến thức</button></div><p class="hint" id="seedMsg"></p></div>
@@ -124,6 +124,11 @@ td select{width:auto;min-height:36px;padding:4px 8px}
    <div class="head"><small>TỔNG QUAN</small><h1>Bot đang dùng những gì</h1></div>
    <div class="kpis"><div class="kpi a"><b id="kOn">0</b><span>mục đang dùng</span></div><div class="kpi b"><b id="kDraft">0</b><span>bản nháp, chưa dùng</span></div><div class="kpi d"><b id="kFix">0</b><span>mục cần xử lý</span></div><div class="kpi c"><b id="kLead">0</b><span>khách hàng ghi nhận</span></div></div>
    <div class="kpis"><div class="kpi a"><b id="kGroups">0</b><span>nhóm Zalo</span></div><div class="kpi c"><b id="kPost">0</b><span>nhóm nhận bài đăng</span></div><div class="kpi b"><b id="kVibe">0</b><span>nhóm hoạt náo</span></div><div class="kpi d"><b id="kQueue">0</b><span>bài đang chờ/đang đăng</span></div></div>
+   <div class="card" id="aiCard" style="margin-bottom:18px"><h2>Chi phí Claude (bộ não của bot)</h2>
+    <p id="aiLine" style="margin:6px 0 10px"></p>
+    <div class="kpis"><div class="kpi a"><b id="aiToday">–</b><span>đã dùng hôm nay</span></div><div class="kpi b"><b id="aiMonth">–</b><span>đã dùng tháng này</span></div><div class="kpi c"><b id="aiRem">–</b><span>còn lại (ước tính)</span></div></div>
+    <form class="send" id="balF" style="margin-top:10px"><input id="balIn" inputmode="decimal" placeholder="Số dư hiện tại, tính bằng USD (ví dụ 12.5)" aria-label="Số dư Claude hiện tại"><button class="pri">Cập nhật số dư</button></form>
+    <p class="hint">Anthropic không cho app tự đọc số dư, nên bạn xem số dư ở <a href="https://console.anthropic.com/settings/billing" target="_blank" rel="noopener">console.anthropic.com → Billing</a>, gõ vào ô trên (nhập lại mỗi lần nạp tiền). App sẽ tự trừ dần theo từng tin bot trả lời và báo sớm trên đây, đồng thời nhắn Zalo cho chủ khi sắp hết. Con số là ước tính theo bảng giá Sonnet 5.5, có thể lệch chút so với trang Anthropic.</p></div>
    <div class="ws"><div class="card"><h2>Theo nhóm</h2><div class="rows" id="byCat"></div></div><div class="card"><h2>Cần làm tiếp</h2><div class="rows" id="todo"></div></div></div>
   </section>
 
@@ -663,7 +668,14 @@ function renderZalo(){const z=ST&&ST.zalo;if(!z)return;const d=ZST[z.status]||ZS
  $('#zLogin').hidden=z.status==='online'||z.status==='qr';$('#zCancel').hidden=z.status!=='qr';$('#zRe').hidden=!(z.hasSession&&(z.status==='off'||z.status==='reconnecting'));
  $('#zSync').disabled=z.status!=='online';$('#zOut').hidden=!(z.hasSession||z.status==='online');
  botStat();renderHomeZ()}
-function renderHomeZ(){if(!ST)return;const g=ST.groups;$('#kGroups').textContent=g.total;$('#kPost').textContent=g.post;$('#kVibe').textContent=g.vibe;$('#kQueue').textContent=ST.queue}
+const usd=n=>'$'+(Math.max(n,0)).toFixed(n<10?2:1),dong=n=>(Math.round(Math.max(n,0)*(ST.ai.vnd||25500)/1000)*1000).toLocaleString('vi-VN')+'đ';
+function renderAi(){const a=ST&&ST.ai;if(!a)return;const c=$('#tbAi');
+ $('#aiToday').textContent=usd(a.today);$('#aiMonth').textContent=usd(a.month);$('#aiRem').textContent=a.rem==null?'chưa nhập':usd(a.rem);
+ if(a.empty){c.textContent='Claude: HẾT TIỀN';c.className='chip r'}else if(a.rem==null){c.textContent='Claude: nhập số dư';c.className='chip'}else{c.textContent='Claude còn ~'+usd(a.rem);c.className='chip '+(a.low?'r':'g')}
+ $('#aiLine').innerHTML=a.empty?'⚠️ <b>Claude báo hết tiền</b>, bot tạm không trả lời được khách. Bạn nạp thêm ở console.anthropic.com → Billing rồi nhập số dư mới bên dưới.':a.rem==null?'Bạn chưa nhập số dư. Nhập số dư hiện tại để app báo trước khi sắp hết tiền.':`Còn khoảng <b>${usd(a.rem)}</b> (~${dong(a.rem)}).`+(a.avgDay>0?` Mức dùng trung bình ~${usd(a.avgDay)}/ngày (~${dong(a.avgDay)}), đủ dùng khoảng <b>${a.daysLeft} ngày</b>.`:'')+(a.low?' <b style="color:var(--coral)">Sắp hết, nên nạp thêm sớm.</b>':'')}
+$('#tbAi').onclick=()=>{go('home');setTimeout(()=>$('#aiCard').scrollIntoView({behavior:'smooth'}),50)};
+$('#balF').addEventListener('submit',async e=>{e.preventDefault();const v=parseFloat($('#balIn').value.replace(',','.'));if(!(v>=0))return toast('Gõ số dư bằng số, ví dụ 12.5');try{applyRemote(await api('/api/data',{op:'balance',usd:v}));$('#balIn').value='';await refreshStatus();toast('Đã cập nhật số dư')}catch(er){fail(er)}});
+function renderHomeZ(){renderAi();if(!ST)return;const g=ST.groups;$('#kGroups').textContent=g.total;$('#kPost').textContent=g.post;$('#kVibe').textContent=g.vibe;$('#kQueue').textContent=ST.queue}
 $('#zLogin').onclick=async()=>{try{ST=await api('/api/zalo',{action:'login'});renderZalo();setTimeout(refreshStatus,1500)}catch(e){fail(e)}};
 $('#zCancel').onclick=async()=>{try{ST=await api('/api/zalo',{action:'cancel'});renderZalo()}catch(e){fail(e)}};
 $('#zRe').onclick=async()=>{try{ST=await api('/api/zalo',{action:'reconnect'});renderZalo();toast('Đang nối lại…')}catch(e){fail(e)}};
