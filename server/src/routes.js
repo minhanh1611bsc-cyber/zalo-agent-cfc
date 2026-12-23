@@ -134,7 +134,7 @@ export const routes = {
   'POST /api/learn': async ({ body: b }) => startLearn(b),
   'POST /api/learn/save': ({ body: b }) => { const r = saveLearn(b); return { ...r, ...view() }; },
   'POST /api/kbfile': ({ body: b }) => { // đính kèm tay vào một mục kiến thức
-    const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64'); if (!buf.length || buf.length > 12 * 1024 * 1024) throw bad('File rỗng hoặc quá lớn (tối đa 12MB)');
+    const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64'); if (!buf.length || buf.length > 25 * 1024 * 1024) throw bad('File rỗng hoặc quá lớn (tối đa 25MB)');
     const name = String(b.name || 'tep').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120), t = imageType(buf);
     return t === 'image/jpeg' || t === 'image/png' ? { kind: 'image', ref: { id: saveImageBuf(buf), ...imageSize(buf) } } : { kind: 'file', ref: { id: saveKbFile(buf), name, size: buf.length } };
   },

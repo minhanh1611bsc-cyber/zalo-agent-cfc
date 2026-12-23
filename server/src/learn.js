@@ -7,10 +7,10 @@ import { uid, vn } from './util.js';
 
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const STAGE = new Map(); // token -> { at, files: [{ name, buf, img }] }
-const MAX_FILES = 10, MAX_FILE = 12 * 1024 * 1024, CHUNK = 14000, MAX_CHUNKS = 8;
+const MAX_FILES = 10, MAX_FILE = 25 * 1024 * 1024, CHUNK = 14000, MAX_CHUNKS = 8;
 const clean = () => { for (const [k, v] of STAGE) if (Date.now() - v.at > 40 * 60e3) STAGE.delete(k); };
 
-const decode = f => { const b = Buffer.from(String(f?.data || '').replace(/^data:[^,]*,/, ''), 'base64'); if (!b.length) throw bad(`File "${f?.name || '?'}" bị rỗng`); if (b.length > MAX_FILE) throw bad(`File "${f.name}" quá lớn (tối đa 12MB)`); return b; };
+const decode = f => { const b = Buffer.from(String(f?.data || '').replace(/^data:[^,]*,/, ''), 'base64'); if (!b.length) throw bad(`File "${f?.name || '?'}" bị rỗng`); if (b.length > MAX_FILE) throw bad(`File "${f.name}" quá lớn (tối đa 25MB)`); return b; };
 const isSendImg = buf => { const t = imageType(buf); return t === 'image/jpeg' || t === 'image/png'; };
 
 function chunks(text) {
