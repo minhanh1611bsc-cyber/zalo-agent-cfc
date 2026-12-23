@@ -55,6 +55,11 @@ try {
   const kf = await call('POST', '/api/kbfile', { name: 'mau-don.pdf', data: pdf.toString('base64') }); ok(kf.j.kind === 'file' && kf.j.ref.name === 'mau-don.pdf', 'đính kèm file bằng tay');
   ok((await call('POST', '/api/learn', {})).s === 400, 'gửi trống bị từ chối');
   ok((await call('POST', '/api/learn', { text: 'ok', files: [{ name: 'x.zip', data: b64('PK..') }] })).s === 200, 'file không đọc được vẫn nạp được phần chữ');
+  // Số dư Claude: nhập số dư, app trả về ước tính còn lại
+  const st0 = (await call('GET', '/api/status')).j.ai; ok(st0 && st0.rem === null && st0.today === 0, 'chưa nhập số dư → rem null');
+  ok((await call('POST', '/api/data', { op: 'balance', usd: -1 })).s === 400, 'số dư âm bị từ chối');
+  ok((await call('POST', '/api/data', { op: 'balance', usd: 12.5 })).s === 200, 'nhập số dư 12.5');
+  const st1 = (await call('GET', '/api/status')).j.ai; ok(st1.rem === 12.5 && st1.balUsd === 12.5 && !st1.low && !st1.empty, 'ước tính còn lại = số dư vừa nhập');
 } catch (e) { console.log('LỖI TEST', e); fail++; }
 p.kill();
 // 6. Bot gửi kèm file/ảnh: dấu [[FILE]] và gửi đúng loại cuộc trò chuyện
