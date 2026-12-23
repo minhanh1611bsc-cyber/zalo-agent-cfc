@@ -164,7 +164,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
     <div class="card" id="ed">
      <div id="learn" hidden>
       <h2>Nạp kiến thức cho bot</h2>
-      <p class="hint">Nhắn như nhắn cho người thật: <b>gõ chữ</b>, <b>dán ảnh</b> (Ctrl+V), <b>kéo thả hoặc đính kèm file</b> (txt, Word, Excel, PowerPoint, PDF, ảnh…). Bot tự đọc, gom thành các mục theo chủ đề, đối chiếu với kiến thức cũ để cập nhật. Bạn xem lại rồi mới bấm Lưu.</p>
+      <p class="hint">Nhắn như nhắn cho người thật: <b>gõ chữ</b>, <b>dán ảnh</b> (Ctrl+V), <b>kéo thả hoặc đính kèm file</b> (txt, Word, Excel, PowerPoint, PDF, ảnh, video mp4…). Bot tự đọc, gom thành các mục theo chủ đề, đối chiếu với kiến thức cũ để cập nhật. Bạn xem lại rồi mới bấm Lưu.</p>
       <div class="lnbox" id="lnBox">
        <textarea id="lnTxt" placeholder="Ví dụ: Từ tháng 1, lịch học offline Hà Nội chuyển sang Thứ 5 và Thứ 6. Hoặc dán cả bảng giá, chính sách…  Muốn bot gửi file/ảnh cho khách thì đính kèm và ghi “gửi file này khi khách hỏi học phí”." aria-label="Nội dung nạp"></textarea>
        <div class="chips" id="lnChips"></div>
@@ -179,7 +179,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
       <label for="fq">Câu hỏi / tiêu đề *</label><input id="fq" required>
       <label for="fa">Câu trả lời / nội dung *</label><textarea id="fa" required rows="9"></textarea>
       <div class="row2"><div><label for="fc">Nhóm</label><input id="fc" list="cats"><datalist id="cats"></datalist></div><div><label for="fk">Từ khóa, cách hỏi khác</label><input id="fk"></div></div>
-      <div id="attBox"><label>Ảnh &amp; file bot có thể gửi kèm cho khách</label><div class="chips" id="attList"></div><button type="button" id="attAdd">+ Đính kèm ảnh/file</button><input type="file" id="attFile" multiple hidden><p class="hint">Khi khách hỏi đúng chủ đề này, bot sẽ gửi kèm các ảnh/file ở đây sau câu trả lời.</p></div>
+      <div id="attBox"><label>Ảnh &amp; file bot có thể gửi kèm cho khách</label><div class="chips" id="attList"></div><button type="button" id="attAdd">+ Đính kèm ảnh/file</button><input type="file" id="attFile" multiple hidden><p class="hint">Khi khách hỏi đúng chủ đề này, bot sẽ gửi kèm các ảnh/file/video (.mp4, tối đa 25MB) ở đây ngay sau câu trả lời. Video dài hơn thì dán link YouTube/Drive vào phần nội dung.</p></div>
       <div id="flagBox"></div>
       <details id="more"><summary>Thông tin cho tư vấn viên (khai thác, hot lead, chuyển giao)</summary>
        <label for="fNeed">Thông tin cần khai thác từ khách</label><textarea id="fNeed" rows="3"></textarea>
@@ -444,7 +444,7 @@ const fail=e=>{console.error(e);toast('Không lưu được: '+(e&&e.message||'l
 /* ---------- navigation ---------- */
 function go(v){view=v;if(v==='rules'){kbMode='rule';v='kb'}else if(v==='kb')kbMode='kb';
  $$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
- if(v==='kb'){$('#kbH').textContent=kbMode==='rule'?'Quy tắc cho bot':'Kiến thức';$('#kbSmall').textContent='ĐÀO TẠO';renderCats();renderList();if(!sel)openLearn()}
+ if(v==='kb'){$('#kbH').textContent=kbMode==='rule'?'Quy tắc cho bot':'Kiến thức';$('#kbSmall').textContent='ĐÀO TẠO';TRMODE=false;SELS.clear();renderCats();renderList();if(!sel)openLearn()}
  if(v==='exp')renderExp();goExtra(v);if(v==='test')renderChat();if(v==='leads'&&!lsel)openLead(null);
  try{localStorage.setItem('zkb2_view',view)}catch(e){}window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
@@ -455,13 +455,13 @@ const cats=()=>[...new Set(KB.filter(inMode).map(x=>x.category).filter(Boolean))
 function renderCats(){const cs=cats(),v=$('#fCat').value;$('#fCat').innerHTML='<option value="">Mọi nhóm</option>'+cs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('');$('#cats').innerHTML=[...new Set(KB.map(x=>x.category))].map(c=>`<option value="${esc(c)}">`).join('')}
 const attN=x=>(x.images||[]).length+(x.files||[]).length;
 function renderList(){const q=norm($('#q').value),c=$('#fCat').value,st=$('#fSt').value;const SRC=TRMODE?TRASH:KB;
- const rows=SRC.filter(x=>inMode(x)&&(!c||x.category===c)&&(!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
+ const rows=SRC.filter(x=>inMode(x)&&(!c||x.category===c)&&(TRMODE||!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
  $('#cntLine').textContent=rows.length+(TRMODE?' mục trong thùng rác':' mục');
  const dr=KB.filter(x=>inMode(x)&&x.status==='draft');$('#draftBar').hidden=!dr.length;$('#draftTxt').innerHTML='📝 Có <b>'+dr.length+'</b> mục đang ở trạng thái <b>Nháp</b>: bot <b>chưa dùng</b> các mục này để trả lời khách.';
  $('#trN').textContent=TRASH.filter(inMode).length;$('#trBar').hidden=!TRMODE;$('#trSel').textContent=SELS.size+' đã chọn';if(TRMODE)$('#draftBar').hidden=true;
  $('#selBar').hidden=!SELMODE||TRMODE;$('#selBtn').textContent=SELMODE?'Thoát chọn nhiều':'Chọn nhiều';$('#selN').textContent=SELS.size+' đã chọn';
  const tags=x=>TRMODE?`<span class="tag r">Xóa ${fmt(x.deletedAt)} · còn ${Math.max(0,30-Math.floor((Date.now()-x.deletedAt)/864e5))} ngày</span>`:`<span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${attN(x)?`<span class="tag g">📎 ${attN(x)} đính kèm</span>`:''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}`;
- $('#list').innerHTML=rows.length?rows.map(x=>(SELMODE||TRMODE)?`<label class="item card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ck="${esc(x.id)}" ${SELS.has(x.id)?'checked':''} style="width:18px;min-height:0;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</span></label>`:`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`;
+ $('#list').innerHTML=rows.length?rows.map(x=>(SELMODE||TRMODE)?`<label class="item card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ck="${esc(x.id)}" ${SELS.has(x.id)?'checked':''} style="width:18px;min-height:0;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</span></label>`:`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</button>`).join(''):`<div class="empty">${TRMODE?'Thùng rác đang trống. Bấm “Thoát” để quay lại danh sách kiến thức.':KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`;
  renderList.rows=rows}
 const ord=(a,b)=>(a.priority||0)-(b.priority||0)||(a.category||'').localeCompare(b.category||'','vi')||String(a.src||'').localeCompare(String(b.src||''),'vi',{numeric:true});
 const F={fq:'question',fa:'answer',fc:'category',fk:'keywords',fNeed:'needInfo',fHot:'hotLead',fAct:'action',fAtt:'attach',fOld:'oldAnswer',fFlag:'flag'};
@@ -491,7 +491,7 @@ $('#impGo').onclick=async()=>{const t=$('#impTxt').value.trim().replace(/^﻿/,'
 
 /* ---------- nạp kiến thức kiểu nhắn tin ---------- */
 const rd=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('Không đọc được file '+f.name));r.readAsDataURL(f)});
-async function packFile(f){if(f.size>12*1024*1024)throw new Error('File "'+f.name+'" quá lớn (tối đa 12MB)');
+async function packFile(f){if(f.size>25*1024*1024)throw new Error('File "'+f.name+'" quá lớn (tối đa 25MB)');
  if(/^image\/(jpeg|png|webp)/.test(f.type)){const s=await shrink(f);return{name:(f.name||'anh').replace(/\.[^.]+$/,'')+'.jpg',data:s.data,thumb:s.data,w:s.w,h:s.h}}
  return{name:f.name||'tep',data:await rd(f)}}
 function openLearn(){$('#form').hidden=true;$('#imp').hidden=true;$('#learn').hidden=false;sel=null;renderList();renderLn()}
