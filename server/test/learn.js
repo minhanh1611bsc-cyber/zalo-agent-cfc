@@ -46,6 +46,11 @@ try {
   const pg = await call('POST', '/api/data', { op: 'trashPurge', ids: [it.id] });
   ok(!pg.j.trash.some(x => x.id === it.id) && !fs.existsSync(fileOnDisk) && !fs.existsSync(imgOnDisk), 'xóa hẳn khỏi thùng rác thì mới dọn ảnh/file');
   const em = await call('POST', '/api/data', { op: 'trashPurge', all: true }); ok(em.j.trash.length === 0, 'dọn sạch thùng rác');
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(500, 3)]);
+  const LV = await call('POST', '/api/learn', { text: 'Video giới thiệu giảng viên khóa A, gửi cho khách khi hỏi giảng viên.', files: [{ name: 'giang-vien.mp4', data: mp4.toString('base64') }] });
+  ok(LV.s === 200 && LV.j.files[0].name === 'giang-vien.mp4' && !LV.j.files[0].image, 'nạp kèm video mp4');
+  const SV = await call('POST', '/api/learn/save', { token: LV.j.token, items: [{ action: 'new', question: 'Giảng viên khóa A', answer: 'Giảng viên có 20 năm kinh nghiệm', files: [0] }] });
+  const gv = SV.j.kb.find(x => x.question === 'Giảng viên khóa A'); ok(gv?.files?.[0]?.name === 'giang-vien.mp4', 'video lưu kèm mục để bot gửi cho khách');
   // 5. Đính kèm tay
   const kf = await call('POST', '/api/kbfile', { name: 'mau-don.pdf', data: pdf.toString('base64') }); ok(kf.j.kind === 'file' && kf.j.ref.name === 'mau-don.pdf', 'đính kèm file bằng tay');
   ok((await call('POST', '/api/learn', {})).s === 400, 'gửi trống bị từ chối');
