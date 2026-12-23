@@ -9,7 +9,7 @@ const BAK_DIR = path.join(DATA_DIR, 'backup');
 const FILE = path.join(DATA_DIR, 'db.json');
 for (const d of [DATA_DIR, IMG_DIR, BAK_DIR]) fs.mkdirSync(d, { recursive: true });
 
-export const EMPTY = () => ({ kb: {}, gaps: {}, leads: {}, groups: {}, posts: {}, members: {}, bdays: {}, occ: {}, fwd: {}, events: {}, state: {}, cfg: {} });
+export const EMPTY = () => ({ trash: {}, kb: {}, gaps: {}, leads: {}, groups: {}, posts: {}, members: {}, bdays: {}, occ: {}, fwd: {}, events: {}, state: {}, cfg: {} });
 const read = f => ({ ...EMPTY(), ...JSON.parse(fs.readFileSync(f, 'utf8')) });
 let db;
 try { db = read(FILE); }

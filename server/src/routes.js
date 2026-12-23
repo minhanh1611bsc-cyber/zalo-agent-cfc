@@ -11,13 +11,16 @@ const COLS = ['kb', 'gaps', 'leads', 'bdays', 'occ'];
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], fwdSource: ['on', 'off'], kind: ['khach', 'noibo'] };
 
+const TRASH_DAYS = 30;
+const allKb = () => [...Object.values(D().kb), ...Object.values(D().trash || {})]; // ảnh/file còn được dùng nếu mục nằm trong thùng rác
+function sweepTrash() { const d = D(), t = d.trash || {}, gone = []; for (const [id, x] of Object.entries(t)) if (Date.now() - (x.deletedAt || 0) > TRASH_DAYS * 864e5) { gone.push(x); delete t[id]; } if (gone.length) { gcKbFiles(gone, allKb(), others()); save(); } }
 const others = () => [...Object.values(D().posts), ...Object.values(D().fwd || {})];
 const idOf = x => (x && x.id) || x;
 function view() {
-  const d = D();
+  const d = D(); sweepTrash();
   const groups = Object.values(d.groups).map(({ memberIds, ...g }) => g);
   const posts = Object.values(d.posts).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 400);
-  return { kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), occ: Object.values(d.occ || {}), fwd: Object.values(d.fwd || {}).sort((a, b) => b.at - a.at), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
+  return { trash: Object.values(d.trash || {}), kb: Object.values(d.kb), gaps: Object.values(d.gaps), leads: Object.values(d.leads), bdays: Object.values(d.bdays), occ: Object.values(d.occ || {}), fwd: Object.values(d.fwd || {}).sort((a, b) => b.at - a.at), groups, posts, cfg: d.cfg, adminReq: Object.values(d.state.adminReq || {}) };
 }
 const statusInfo = () => {
   const d = D(), gs = Object.values(d.groups).filter(g => !g.missing);
@@ -39,15 +42,24 @@ export const routes = {
       case 'put': {
         if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); if (b.col === 'leads' && d.leads[b.item.id]?.chat) b.item.chat = d.leads[b.item.id].chat; /* bot đang ghi thêm tin nhắn: không để bản cũ trên web ghi đè */
         const prev = b.col === 'kb' ? d.kb[b.item.id] : null; d[b.col][b.item.id] = b.item;
-        if (prev) { const ni = new Set((b.item.images || []).map(idOf)), nf = new Set((b.item.files || []).map(idOf)); gcKbFiles([{ images: (prev.images || []).filter(i => !ni.has(idOf(i))), files: (prev.files || []).filter(f => !nf.has(idOf(f))) }], Object.values(d.kb), others()); }
+        if (prev) { const ni = new Set((b.item.images || []).map(idOf)), nf = new Set((b.item.files || []).map(idOf)); gcKbFiles([{ images: (prev.images || []).filter(i => !ni.has(idOf(i))), files: (prev.files || []).filter(f => !nf.has(idOf(f))) }], allKb(), others()); }
         break;
       }
       case 'bulk': { if (!COLS.includes(b.col) || !Array.isArray(b.items)) throw bad('Dữ liệu không hợp lệ'); for (const it of b.items) if (it?.id) d[b.col][it.id] = it; break; }
-      case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); const gone = d[b.col][b.id]; delete d[b.col][b.id]; if (b.col === 'kb' && gone) gcKbFiles([gone], Object.values(d.kb), others()); break; }
+      case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); const gone = d[b.col][b.id]; delete d[b.col][b.id]; if (b.col === 'kb' && gone) (d.trash ||= {})[gone.id] = { ...gone, deletedAt: Date.now() }; break; }
       case 'delMany': { // xóa nhiều mục một lúc (ví dụ cả đống bản nháp)
         if (!COLS.includes(b.col) || !Array.isArray(b.ids)) throw bad('Dữ liệu không hợp lệ');
-        const gone = []; for (const id of b.ids.slice(0, 2000)) { if (d[b.col][id]) { gone.push(d[b.col][id]); delete d[b.col][id]; } }
-        if (b.col === 'kb') gcKbFiles(gone, Object.values(d.kb), others()); break;
+        for (const id of b.ids.slice(0, 2000)) { const x = d[b.col][id]; if (x) { delete d[b.col][id]; if (b.col === 'kb') (d.trash ||= {})[id] = { ...x, deletedAt: Date.now() }; } }
+        break;
+      }
+      case 'trashRestore': { // khôi phục từ thùng rác (giữ trạng thái cũ; nếu mã bị trùng thì tạo mã mới)
+        for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 2000)) { const x = d.trash?.[id]; if (!x) continue; const { deletedAt, ...item } = x; delete d.trash[id]; if (d.kb[id]) item.id = uid(); item.updatedAt = Date.now(); d.kb[item.id] = item; }
+        break;
+      }
+      case 'trashPurge': { // xóa hẳn (b.all = dọn sạch thùng rác); lúc này mới xóa ảnh/file đính kèm
+        const ids = b.all ? Object.keys(d.trash || {}) : (Array.isArray(b.ids) ? b.ids : []).slice(0, 2000), gone = [];
+        for (const id of ids) if (d.trash?.[id]) { gone.push(d.trash[id]); delete d.trash[id]; }
+        gcKbFiles(gone, allKb(), others()); break;
       }
       case 'kbStatus': { // bật / chuyển nháp nhiều mục
         if (!Array.isArray(b.ids) || !['on', 'draft'].includes(b.status)) throw bad('Dữ liệu không hợp lệ');
@@ -117,7 +129,7 @@ export const routes = {
     throw bad('Loại không hợp lệ');
   },
   'POST /api/upload': ({ body: b }) => ({ id: saveImage(b.data) }),
-  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().fwd || {}).some(f => f.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).some(i => idOf(i) === b.id)); if (!used) deleteImage(b.id); return {}; },
+  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().fwd || {}).some(f => f.images?.some(i => i.id === b.id)) || allKb().some(k => (k.images || []).some(i => idOf(i) === b.id)); if (!used) deleteImage(b.id); return {}; },
   // ---- nạp kiến thức: chữ + ảnh + file ----
   'POST /api/learn': async ({ body: b }) => startLearn(b),
   'POST /api/learn/save': ({ body: b }) => { const r = saveLearn(b); return { ...r, ...view() }; },
