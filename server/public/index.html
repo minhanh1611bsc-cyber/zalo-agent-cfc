@@ -154,8 +154,9 @@ td select{width:auto;min-height:36px;padding:4px 8px}
    <div class="ws">
     <div class="card">
      <div class="bar"><input id="q" type="search" placeholder="Tìm câu hỏi, nội dung…" aria-label="Tìm"><select id="fCat" aria-label="Nhóm"></select><select id="fSt" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="on">Đang dùng</option><option value="draft">Nháp</option></select></div>
-     <div class="bar"><button class="pri" id="lnBtn">+ Nạp kiến thức</button><button id="new">Thêm tay 1 mục</button><button id="selBtn">Chọn nhiều</button></div>
-     <div class="banner" id="draftBar" hidden style="margin:0 0 10px"><p style="margin:0" id="draftTxt"></p><div class="acts"><button id="dOn" class="pri">Bật tất cả</button><button id="dView">Chỉ xem nháp</button><button id="dDel" class="dan">Xóa tất cả nháp</button></div></div>
+     <div class="bar"><button class="pri" id="lnBtn">+ Nạp kiến thức</button><button id="new">Thêm tay 1 mục</button><button id="selBtn">Chọn nhiều</button><button id="trBtn">🗑 Thùng rác <span class="cnt" id="trN">0</span></button></div>
+     <div class="banner" id="draftBar" hidden style="margin:0 0 10px"><p style="margin:0" id="draftTxt"></p><div class="acts"><button id="dOn" class="pri">Bật tất cả</button><button id="dView">Chỉ xem nháp</button><button id="dDel" class="dan">Xóa tất cả nháp (vào thùng rác)</button></div></div>
+     <div class="banner" id="trBar" hidden style="margin:0 0 10px"><p style="margin:0">🗑 <b>Thùng rác</b>: mục đã xóa được giữ 30 ngày rồi tự xóa hẳn. Tick mục cần khôi phục.</p><div class="acts"><b id="trSel">0 đã chọn</b><button id="trAll">Chọn hết</button><button id="trRestore" class="pri">Khôi phục</button><button id="trPurge" class="dan">Xóa hẳn</button><button id="trEmpty" class="dan">Dọn sạch thùng rác</button><button id="trX">Thoát</button></div></div>
      <div class="bar" id="selBar" hidden style="align-items:center"><b id="selN">0 đã chọn</b><button id="selAll">Chọn hết (đang lọc)</button><button id="selNone">Bỏ chọn</button><button id="selOn">Bật</button><button id="selDraft">Chuyển nháp</button><button id="selDel" class="dan">Xóa</button><button id="selX">Xong</button></div>
      <p class="hint" id="cntLine"></p>
      <div class="list" id="list"></div>
@@ -423,7 +424,7 @@ const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch b�
 const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
 const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'30',vibeChatGapMin:'4',vibeEvtAmTime:'09:00',vibeEvtPmTime:'16:30',vibeEvtChatPct:'60',vibeMaxPerDay:'14',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
 const DEF={...OPSDEF,botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2',groupReply:'on'};
-let ATT={images:[],files:[]},LN={files:[],busy:false,res:null},SELMODE=false,SELS=new Set();
+let TRASH=[],TRMODE=false,ATT={images:[],files:[]},LN={files:[],busy:false,res:null},SELMODE=false,SELS=new Set();
 let GROUPS=[],FWD=[],POSTS=[],BDAYS=[],OCC=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
 
 /* ---------- storage ---------- */
@@ -434,7 +435,7 @@ let KEY='';try{KEY=localStorage.getItem('zkb2_key')||''}catch(e){}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-app-key':KEY},body:body?JSON.stringify(body):undefined});
  if(r.status===401){askKey('Mật khẩu không đúng hoặc đã đổi.');throw new Error('Cần đăng nhập')}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('Lỗi '+r.status)),{status:r.status});return j}
-function applyRemote(j){GROUPS=j.groups||GROUPS;FWD=j.fwd||FWD;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;OCC=j.occ||OCC;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
+function applyRemote(j){GROUPS=j.groups||GROUPS;FWD=j.fwd||FWD;POSTS=j.posts||POSTS;BDAYS=j.bdays||BDAYS;OCC=j.occ||OCC;ADMREQ=j.adminReq||ADMREQ;KB=j.kb||[];TRASH=j.trash||[];GAPS=j.gaps||[];LEADS=j.leads||[];CFG={...DEF,...(j.cfg||{})};live=true;gotKb=true;mode('');renderAll()}
 async function put(col,it){it.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'put',col,item:it}));const a=arr[col]();const i=a.findIndex(x=>x.id===it.id);i<0?a.unshift(it):a[i]=it;LS.set(col,a);renderAll()}
 async function del(col,id){if(live)return applyRemote(await api('/api/data',{op:'del',col,id}));const a=arr[col]();a.splice(a.findIndex(x=>x.id===id),1);LS.set(col,a);renderAll()}
 async function putCfg(c){c.updatedAt=Date.now();if(live)return applyRemote(await api('/api/data',{op:'cfg',cfg:c}));CFG=c;LS.set('cfg',c);renderAll()}
@@ -453,13 +454,14 @@ const inMode=x=>kbMode==='rule'?x.kind==='rule':x.kind!=='rule';
 const cats=()=>[...new Set(KB.filter(inMode).map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
 function renderCats(){const cs=cats(),v=$('#fCat').value;$('#fCat').innerHTML='<option value="">Mọi nhóm</option>'+cs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('');$('#cats').innerHTML=[...new Set(KB.map(x=>x.category))].map(c=>`<option value="${esc(c)}">`).join('')}
 const attN=x=>(x.images||[]).length+(x.files||[]).length;
-function renderList(){const q=norm($('#q').value),c=$('#fCat').value,st=$('#fSt').value;
- const rows=KB.filter(x=>inMode(x)&&(!c||x.category===c)&&(!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
- $('#cntLine').textContent=rows.length+' mục';
+function renderList(){const q=norm($('#q').value),c=$('#fCat').value,st=$('#fSt').value;const SRC=TRMODE?TRASH:KB;
+ const rows=SRC.filter(x=>inMode(x)&&(!c||x.category===c)&&(!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
+ $('#cntLine').textContent=rows.length+(TRMODE?' mục trong thùng rác':' mục');
  const dr=KB.filter(x=>inMode(x)&&x.status==='draft');$('#draftBar').hidden=!dr.length;$('#draftTxt').innerHTML='📝 Có <b>'+dr.length+'</b> mục đang ở trạng thái <b>Nháp</b>: bot <b>chưa dùng</b> các mục này để trả lời khách.';
- $('#selBar').hidden=!SELMODE;$('#selBtn').textContent=SELMODE?'Thoát chọn nhiều':'Chọn nhiều';$('#selN').textContent=SELS.size+' đã chọn';
- const tags=x=>`<span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${attN(x)?`<span class="tag g">📎 ${attN(x)} đính kèm</span>`:''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}`;
- $('#list').innerHTML=rows.length?rows.map(x=>SELMODE?`<label class="item card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ck="${esc(x.id)}" ${SELS.has(x.id)?'checked':''} style="width:18px;min-height:0;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</span></label>`:`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`;
+ $('#trN').textContent=TRASH.filter(inMode).length;$('#trBar').hidden=!TRMODE;$('#trSel').textContent=SELS.size+' đã chọn';if(TRMODE)$('#draftBar').hidden=true;
+ $('#selBar').hidden=!SELMODE||TRMODE;$('#selBtn').textContent=SELMODE?'Thoát chọn nhiều':'Chọn nhiều';$('#selN').textContent=SELS.size+' đã chọn';
+ const tags=x=>TRMODE?`<span class="tag r">Xóa ${fmt(x.deletedAt)} · còn ${Math.max(0,30-Math.floor((Date.now()-x.deletedAt)/864e5))} ngày</span>`:`<span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${attN(x)?`<span class="tag g">📎 ${attN(x)} đính kèm</span>`:''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}`;
+ $('#list').innerHTML=rows.length?rows.map(x=>(SELMODE||TRMODE)?`<label class="item card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ck="${esc(x.id)}" ${SELS.has(x.id)?'checked':''} style="width:18px;min-height:0;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</span></label>`:`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`;
  renderList.rows=rows}
 const ord=(a,b)=>(a.priority||0)-(b.priority||0)||(a.category||'').localeCompare(b.category||'','vi')||String(a.src||'').localeCompare(String(b.src||''),'vi',{numeric:true});
 const F={fq:'question',fa:'answer',fc:'category',fk:'keywords',fNeed:'needInfo',fHot:'hotLead',fAct:'action',fAtt:'attach',fOld:'oldAnswer',fFlag:'flag'};
@@ -475,7 +477,7 @@ $('#cp1').onclick=()=>copy($('#fq').value+'\n'+$('#fa').value);
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const old=KB.find(k=>k.id===sel)||{};
  const it={...old,id:old.id||uid(),kind:$('#fKind').value,status:$('#fs').value,createdAt:old.createdAt||Date.now()};for(const k in F)it[F[k]]=$('#'+k).value.trim();it.images=ATT.images;it.files=ATT.files;
  try{await put('kb',it);sel=it.id;toast('Đã lưu');const g=$('#form').dataset.gap;if(g){await del('gaps',g);$('#form').dataset.gap=''}setTimeout(()=>openItem(it.id),50)}catch(er){fail(er)}});
-let arm=0;$('#del').onclick=async()=>{if(Date.now()-arm>3000){arm=Date.now();$('#del').textContent='Bấm lần nữa để xóa';setTimeout(()=>$('#del').textContent='Xóa',3000);return}try{await del('kb',sel);toast('Đã xóa');openItem(null)}catch(er){fail(er)}};
+let arm=0;$('#del').onclick=async()=>{if(Date.now()-arm>3000){arm=Date.now();$('#del').textContent='Bấm lần nữa để xóa';setTimeout(()=>$('#del').textContent='Xóa',3000);return}try{await del('kb',sel);toast('Đã chuyển vào thùng rác (khôi phục được trong 30 ngày)');openItem(null)}catch(er){fail(er)}};
 /* import */
 $('#impBtn').onclick=()=>{$('#form').hidden=true;$('#learn').hidden=true;$('#imp').hidden=false};$('#impX').onclick=()=>openLearn();
 $('#impFile').onchange=async e=>{const f=e.target.files[0];if(f)$('#impTxt').value=await f.text()};
@@ -532,12 +534,18 @@ $('#attList').addEventListener('click',e=>{const a=e.target.closest('[data-ai]')
 const bulk=async(op,extra)=>{const ids=[...SELS];if(!ids.length)return toast('Chưa chọn mục nào');if(live)applyRemote(await api('/api/data',{op,col:'kb',ids,...extra}));else{for(const id of ids){op==='delMany'?await del('kb',id):await put('kb',{...KB.find(k=>k.id===id),...extra})}}SELS.clear();renderList()};
 $('#selBtn').onclick=()=>{SELMODE=!SELMODE;SELS.clear();renderList()};$('#selX').onclick=()=>{SELMODE=false;SELS.clear();renderList()};
 $('#selAll').onclick=()=>{(renderList.rows||[]).forEach(x=>SELS.add(x.id));renderList()};$('#selNone').onclick=()=>{SELS.clear();renderList()};
-$('#list').addEventListener('change',e=>{const c=e.target.dataset.ck;if(c){e.target.checked?SELS.add(c):SELS.delete(c);$('#selN').textContent=SELS.size+' đã chọn'}});
+$('#list').addEventListener('change',e=>{const c=e.target.dataset.ck;if(c){e.target.checked?SELS.add(c):SELS.delete(c);$('#selN').textContent=SELS.size+' đã chọn';$('#trSel').textContent=SELS.size+' đã chọn'}});
 $('#selOn').onclick=()=>bulk('kbStatus',{status:'on'}).then(()=>toast('Đã bật')).catch(fail);$('#selDraft').onclick=()=>bulk('kbStatus',{status:'draft'}).then(()=>toast('Đã chuyển nháp')).catch(fail);
-$('#selDel').onclick=()=>{if(!SELS.size)return toast('Chưa chọn mục nào');if(confirm('Xóa '+SELS.size+' mục đã chọn? Không khôi phục lại được.'))bulk('delMany').then(()=>toast('Đã xóa')).catch(fail)};
+$('#selDel').onclick=()=>{if(!SELS.size)return toast('Chưa chọn mục nào');if(confirm('Chuyển '+SELS.size+' mục vào thùng rác? (khôi phục được trong 30 ngày)'))bulk('delMany').then(()=>toast('Đã chuyển vào thùng rác')).catch(fail)};
+$('#trBtn').onclick=()=>{TRMODE=true;SELMODE=false;SELS.clear();renderList()};$('#trX').onclick=()=>{TRMODE=false;SELS.clear();renderList()};
+$('#trAll').onclick=()=>{(renderList.rows||[]).forEach(x=>SELS.add(x.id));renderList()};
+const trOp=async(op,extra,msg)=>{try{applyRemote(await api('/api/data',{op,...extra}));SELS.clear();renderList();toast(msg)}catch(er){fail(er)}};
+$('#trRestore').onclick=()=>{if(!SELS.size)return toast('Chưa chọn mục nào');trOp('trashRestore',{ids:[...SELS]},'Đã khôi phục (các mục nằm lại trong danh sách)')};
+$('#trPurge').onclick=()=>{if(!SELS.size)return toast('Chưa chọn mục nào');if(confirm('Xóa hẳn '+SELS.size+' mục? Không khôi phục lại được, kể cả ảnh/file đính kèm.'))trOp('trashPurge',{ids:[...SELS]},'Đã xóa hẳn')};
+$('#trEmpty').onclick=()=>{if(TRASH.length&&confirm('Dọn sạch thùng rác ('+TRASH.length+' mục)? Không khôi phục lại được.'))trOp('trashPurge',{all:true},'Đã dọn sạch thùng rác')};
 const drafts=()=>KB.filter(x=>inMode(x)&&x.status==='draft').map(x=>x.id);
 $('#dOn').onclick=async()=>{const ids=drafts();if(ids.length&&confirm('Bật '+ids.length+' mục nháp cho bot dùng?')){try{applyRemote(await api('/api/data',{op:'kbStatus',col:'kb',ids,status:'on'}));toast('Đã bật '+ids.length+' mục')}catch(er){fail(er)}}};
-$('#dDel').onclick=async()=>{const ids=drafts();if(ids.length&&confirm('Xóa '+ids.length+' mục nháp? Không khôi phục lại được.')){try{applyRemote(await api('/api/data',{op:'delMany',col:'kb',ids}));toast('Đã xóa '+ids.length+' mục nháp')}catch(er){fail(er)}}};
+$('#dDel').onclick=async()=>{const ids=drafts();if(ids.length&&confirm('Chuyển '+ids.length+' mục nháp vào thùng rác? (khôi phục được trong 30 ngày)')){try{applyRemote(await api('/api/data',{op:'delMany',col:'kb',ids}));toast('Đã chuyển '+ids.length+' mục nháp vào thùng rác')}catch(er){fail(er)}}};
 $('#dView').onclick=()=>{$('#fSt').value='draft';renderList()};
 
 /* ---------- seed ---------- */
