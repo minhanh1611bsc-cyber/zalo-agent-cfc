@@ -93,19 +93,19 @@ export async function sendText(threadId, text, type = ThreadType.Group, { quote,
 // bài đăng: chữ + ảnh (ảnh là Buffer)
 // styles: [{start,len,st}] (đậm, nghiêng, màu…); mentions: [{pos,len,uid:'-1'}] (uid -1 = tag cả nhóm @All)
 // Chữ và ảnh luôn là 2 tin riêng (Zalo bỏ định dạng nếu chữ đi chung ảnh). imgFirst: ảnh trước, chữ sau (kiểu bài đăng chuẩn). files: [{data,name}]
-export async function sendPost(threadId, text, images = [], { styles = [], mentions = [], imgFirst = true, files = [] } = {}) {
+export async function sendPost(threadId, text, images = [], { styles = [], mentions = [], imgFirst = true, files = [], type = ThreadType.Group } = {}) {
   if (!online()) throw new Error('Zalo chưa đăng nhập');
   const parts = text ? buildChunks(text, styles, mentions) : [];
   const withFmt = c => ({ msg: c.msg, ...(c.styles.length ? { styles: c.styles } : {}), ...(c.mentions.length ? { mentions: c.mentions } : {}) });
   let res;
-  const sendTexts = async () => { for (const c of parts) res = await Z.api.sendMessage(withFmt(c), threadId, ThreadType.Group); };
+  const sendTexts = async () => { for (const c of parts) res = await Z.api.sendMessage(withFmt(c), threadId, type); };
   const sendImgs = async () => {
     if (!images.length) return;
     const attachments = images.map((b, i) => ({ data: b.data, filename: `anh${i + 1}.jpg`, metadata: { totalSize: b.data.length, width: b.w, height: b.h } }));
-    res = await Z.api.sendMessage({ msg: '', attachments }, threadId, ThreadType.Group);
+    res = await Z.api.sendMessage({ msg: '', attachments }, threadId, type);
   };
   if (imgFirst) { await sendImgs(); await sendTexts(); } else { await sendTexts(); await sendImgs(); }
-  for (const f of files) res = await Z.api.sendMessage({ msg: '', attachments: [{ data: f.data, filename: f.name, metadata: { totalSize: f.data.length } }] }, threadId, ThreadType.Group);
+  for (const f of files) res = await Z.api.sendMessage({ msg: '', attachments: [{ data: f.data, filename: f.name, metadata: { totalSize: f.data.length } }] }, threadId, type);
   return res;
 }
 

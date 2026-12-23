@@ -99,20 +99,19 @@ export function pptxText(z) {
 
 const clip = s => (s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + '\n… (còn tiếp, bot chỉ đọc phần đầu)' : s);
 
-// Tải và đọc. Không bao giờ ném lỗi: nếu không đọc được thì trả ghi chú để bot nói thật với khách.
-// Trả về { blocks: [khối ảnh/PDF cho Claude], text: chữ trích từ file, note: dòng mô tả }
-export async function loadMedia(ref) {
-  const label = ref.kind === 'image' ? 'ảnh' : `file "${ref.name}"`;
-  const fail = why => { log('Không đọc được', label, '-', why); return { blocks: [], text: '', note: `[Người nhắn gửi ${label} nhưng bot không đọc được (${why})]` }; };
+// Đọc nội dung một file đã có sẵn trong bộ nhớ (ảnh, PDF, Word, Excel, PowerPoint, văn bản).
+// Trả về { blocks, text, note, error }: error có chữ nghĩa là không đọc được.
+export function readBuffer(name, buf, kind = 'file') {
+  const label = kind === 'image' ? 'ảnh' : `file "${name}"`;
+  const fail = why => ({ blocks: [], text: '', note: `[Người nhắn gửi ${label} nhưng bot không đọc được (${why})]`, error: why });
   try {
-    const buf = await download(ref.url);
-    if (ref.kind === 'image') {
+    if (kind === 'image') {
       const mt = imageType(buf); if (!mt) return fail('định dạng ảnh lạ');
       if (buf.length > MAX_IMG) return fail('ảnh quá nặng');
       return { blocks: [{ type: 'image', source: { type: 'base64', media_type: mt, data: buf.toString('base64') } }], text: '', note: '[Người nhắn gửi kèm một ảnh]' };
     }
-    const ext = (ref.name.match(/\.([A-Za-z0-9]{1,8})$/)?.[1] || '').toLowerCase(), head = buf.toString('latin1', 0, 5);
-    const note = `[Người nhắn gửi file "${ref.name}"]`;
+    const ext = (name.match(/\.([A-Za-z0-9]{1,8})$/)?.[1] || '').toLowerCase(), head = buf.toString('latin1', 0, 5);
+    const note = `[Người nhắn gửi file "${name}"]`;
     const img = imageType(buf);
     if (img && buf.length <= MAX_IMG) return { blocks: [{ type: 'image', source: { type: 'base64', media_type: img, data: buf.toString('base64') } }], text: '', note };
     if (ext === 'pdf' || head.startsWith('%PDF')) {
@@ -125,6 +124,26 @@ export async function loadMedia(ref) {
     else return fail(`chưa hỗ trợ loại .${ext || 'không rõ'}`);
     text = text.trim();
     if (!text) return fail('file không có chữ đọc được');
-    return { blocks: [], text: clip(text), note };
+    return { blocks: [], text: kind === 'full' ? text : clip(text), note };
   } catch (e) { return fail(e.message); }
+}
+export { imageType };
+// Kích thước ảnh JPEG/PNG (để gửi Zalo đúng khung)
+export function imageSize(b) {
+  try {
+    if (b[0] === 0x89 && b[1] === 0x50) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    if (b[0] === 0xff && b[1] === 0xd8) { let p = 2; while (p < b.length - 9) { if (b[p] !== 0xff) { p++; continue; } const m = b[p + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { h: b.readUInt16BE(p + 5), w: b.readUInt16BE(p + 7) }; p += 2 + b.readUInt16BE(p + 2); } }
+  } catch {}
+  return { w: 0, h: 0 };
+}
+
+// Tải và đọc. Không bao giờ ném lỗi: nếu không đọc được thì trả ghi chú để bot nói thật với khách.
+// Trả về { blocks: [khối ảnh/PDF cho Claude], text: chữ trích từ file, note: dòng mô tả }
+export async function loadMedia(ref) {
+  const label = ref.kind === 'image' ? 'ảnh' : `file "${ref.name}"`;
+  let buf;
+  try { buf = await download(ref.url); } catch (e) { log('Không đọc được', label, '-', e.message); return { blocks: [], text: '', note: `[Người nhắn gửi ${label} nhưng bot không đọc được (${e.message})]` }; }
+  const r = readBuffer(ref.name || '', buf, ref.kind);
+  if (r.error) log('Không đọc được', label, '-', r.error);
+  return r;
 }

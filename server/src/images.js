@@ -18,3 +18,20 @@ export const readImage = id => okId(id) && fs.existsSync(path.join(IMG_DIR, id +
 export function deleteImage(id) { if (okId(id)) try { fs.unlinkSync(path.join(IMG_DIR, id + '.jpg')); } catch {} }
 // [{id,w,h}] -> [{data,w,h}] (bỏ ảnh đã mất)
 export const loadImages = list => (list || []).map(x => { const data = readImage(x.id || x); return data ? { data, w: x.w, h: x.h } : null; }).filter(Boolean);
+
+// ---- File đính kèm của kiến thức (PDF, Word, Excel…): data/kbf/<id> ----
+import { DATA_DIR } from './store.js';
+const KBF_DIR = path.join(DATA_DIR, 'kbf');
+fs.mkdirSync(KBF_DIR, { recursive: true });
+export function saveKbFile(buf) { const id = 'k' + uid(); fs.writeFileSync(path.join(KBF_DIR, id), buf); return id; }
+export const readKbFile = id => okId(id) && fs.existsSync(path.join(KBF_DIR, id)) ? fs.readFileSync(path.join(KBF_DIR, id)) : null;
+export function deleteKbFile(id) { if (okId(id)) try { fs.unlinkSync(path.join(KBF_DIR, id)); } catch {} }
+// Ảnh và file của một mục kiến thức không còn mục nào dùng thì xóa khỏi đĩa
+export function gcKbFiles(removed, kbAll, others = []) {
+  const idOf = x => (x && x.id) || x;
+  const keepImg = new Set([...kbAll.flatMap(k => (k.images || []).map(idOf)), ...others.flatMap(o => (o.images || []).map(idOf))]);
+  const keepFile = new Set(kbAll.flatMap(k => (k.files || []).map(idOf)));
+  for (const k of removed) { for (const i of k.images || []) if (!keepImg.has(idOf(i))) deleteImage(idOf(i)); for (const f of k.files || []) if (!keepFile.has(idOf(f))) deleteKbFile(idOf(f)); }
+}
+// Lưu ảnh JPG/PNG đã ở trong bộ nhớ (không qua base64)
+export function saveImageBuf(buf) { const id = 'i' + uid(); fs.writeFileSync(path.join(IMG_DIR, id + '.jpg'), buf); return id; }

@@ -1,7 +1,9 @@
 import { D, cfg, save, event, replaceAll, EMPTY } from './store.js';
 import { Z, loginQR, cancelQr, logout, syncGroups, online, hasSession, connect, fillMemberNames } from './zalo.js';
 import { aiReply, genPost, genVibe } from './ai.js';
-import { saveImage, readImage, deleteImage } from './images.js';
+import { saveImage, readImage, deleteImage, saveImageBuf, saveKbFile, gcKbFiles } from './images.js';
+import { imageType, imageSize } from './media.js';
+import { startLearn, saveLearn } from './learn.js';
 import { uid, cleanStyles, cleanMentions } from './util.js';
 import { toPost, dropItem } from './fwd.js';
 
@@ -9,6 +11,8 @@ const COLS = ['kb', 'gaps', 'leads', 'bdays', 'occ'];
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const GFIELDS = { replyTag: ['on', 'off'], allowPost: ['on', 'off'], vibe: ['on', 'off'], fwdSource: ['on', 'off'], kind: ['khach', 'noibo'] };
 
+const others = () => [...Object.values(D().posts), ...Object.values(D().fwd || {})];
+const idOf = x => (x && x.id) || x;
 function view() {
   const d = D();
   const groups = Object.values(d.groups).map(({ memberIds, ...g }) => g);
@@ -32,9 +36,23 @@ export const routes = {
   'POST /api/data': ({ body: b }) => {
     const d = D();
     switch (b.op) {
-      case 'put': { if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); if (b.col === 'leads' && d.leads[b.item.id]?.chat) b.item.chat = d.leads[b.item.id].chat; /* bot đang ghi thêm tin nhắn: không để bản cũ trên web ghi đè */ d[b.col][b.item.id] = b.item; break; }
+      case 'put': {
+        if (!COLS.includes(b.col) || !b.item?.id) throw bad('Dữ liệu không hợp lệ'); if (b.col === 'leads' && d.leads[b.item.id]?.chat) b.item.chat = d.leads[b.item.id].chat; /* bot đang ghi thêm tin nhắn: không để bản cũ trên web ghi đè */
+        const prev = b.col === 'kb' ? d.kb[b.item.id] : null; d[b.col][b.item.id] = b.item;
+        if (prev) { const ni = new Set((b.item.images || []).map(idOf)), nf = new Set((b.item.files || []).map(idOf)); gcKbFiles([{ images: (prev.images || []).filter(i => !ni.has(idOf(i))), files: (prev.files || []).filter(f => !nf.has(idOf(f))) }], Object.values(d.kb), others()); }
+        break;
+      }
       case 'bulk': { if (!COLS.includes(b.col) || !Array.isArray(b.items)) throw bad('Dữ liệu không hợp lệ'); for (const it of b.items) if (it?.id) d[b.col][it.id] = it; break; }
-      case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); delete d[b.col][b.id]; break; }
+      case 'del': { if (!COLS.includes(b.col)) throw bad('Dữ liệu không hợp lệ'); const gone = d[b.col][b.id]; delete d[b.col][b.id]; if (b.col === 'kb' && gone) gcKbFiles([gone], Object.values(d.kb), others()); break; }
+      case 'delMany': { // xóa nhiều mục một lúc (ví dụ cả đống bản nháp)
+        if (!COLS.includes(b.col) || !Array.isArray(b.ids)) throw bad('Dữ liệu không hợp lệ');
+        const gone = []; for (const id of b.ids.slice(0, 2000)) { if (d[b.col][id]) { gone.push(d[b.col][id]); delete d[b.col][id]; } }
+        if (b.col === 'kb') gcKbFiles(gone, Object.values(d.kb), others()); break;
+      }
+      case 'kbStatus': { // bật / chuyển nháp nhiều mục
+        if (!Array.isArray(b.ids) || !['on', 'draft'].includes(b.status)) throw bad('Dữ liệu không hợp lệ');
+        for (const id of b.ids.slice(0, 2000)) if (d.kb[id]) { d.kb[id].status = b.status; d.kb[id].updatedAt = Date.now(); } break;
+      }
       case 'cfg': { d.cfg = { ...(b.cfg || {}), adminIds: d.cfg.adminIds || [] }; break; }
       case 'admin': { const u = String(b.uid || '').trim(); if (!/^\d{5,25}$/.test(u)) throw bad('uid không hợp lệ'); const s = new Set(d.cfg.adminIds || []); b.remove ? s.delete(u) : s.add(u); d.cfg.adminIds = [...s]; delete (d.state.adminReq ||= {})[u]; break; }
       case 'adminDismiss': { delete (d.state.adminReq ||= {})[String(b.uid)]; break; }
@@ -99,7 +117,15 @@ export const routes = {
     throw bad('Loại không hợp lệ');
   },
   'POST /api/upload': ({ body: b }) => ({ id: saveImage(b.data) }),
-  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().fwd || {}).some(f => f.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).includes(b.id)); if (!used) deleteImage(b.id); return {}; },
+  'POST /api/imgdel': ({ body: b }) => { const used = Object.values(D().posts).some(p => p.images?.some(i => i.id === b.id)) || Object.values(D().fwd || {}).some(f => f.images?.some(i => i.id === b.id)) || Object.values(D().kb).some(k => (k.images || []).some(i => idOf(i) === b.id)); if (!used) deleteImage(b.id); return {}; },
+  // ---- nạp kiến thức: chữ + ảnh + file ----
+  'POST /api/learn': async ({ body: b }) => startLearn(b),
+  'POST /api/learn/save': ({ body: b }) => { const r = saveLearn(b); return { ...r, ...view() }; },
+  'POST /api/kbfile': ({ body: b }) => { // đính kèm tay vào một mục kiến thức
+    const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64'); if (!buf.length || buf.length > 12 * 1024 * 1024) throw bad('File rỗng hoặc quá lớn (tối đa 12MB)');
+    const name = String(b.name || 'tep').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120), t = imageType(buf);
+    return t === 'image/jpeg' || t === 'image/png' ? { kind: 'image', ref: { id: saveImageBuf(buf), ...imageSize(buf) } } : { kind: 'file', ref: { id: saveKbFile(buf), name, size: buf.length } };
+  },
   'GET /api/img': ({ url }) => { const buf = readImage(url.searchParams.get('id')); if (!buf) throw bad('Không thấy ảnh', 404); return { raw: buf, type: 'image/jpeg' }; },
 
   // ---- trả lời thử ----

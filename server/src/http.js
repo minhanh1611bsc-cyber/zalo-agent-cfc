@@ -5,7 +5,7 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
-const MAX_BODY = 12 * 1024 * 1024;
+const MAX_BODY = 40 * 1024 * 1024;
 const fails = new Map(); // ip -> {n, until}
 
 const clientIp = req => {

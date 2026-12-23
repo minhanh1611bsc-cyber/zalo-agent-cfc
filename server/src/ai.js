@@ -64,7 +64,7 @@ export async function aiReply({ messages, test = false, customer = null }) {
 
   if (seeing || msgs.some(m => /^\[Người nhắn gửi /m.test(m.content))) system.push({ type: 'text', text: MEDIA_RULES });
   const r = await claude({ system, messages: apiMsgs, max_tokens: 4000 });
-  if (r.stop_reason === 'refusal') return { text: c.fallback || '', miss: true, lead: null, images: [] };
+  if (r.stop_reason === 'refusal') return { text: c.fallback || '', miss: true, lead: null, images: [], files: [] };
   const out = parseReply(textOf(r));
   const lastQ = msgs.at(-1).content || '(ảnh/file)';
   if (out.miss) { const id = uid(); d.gaps[id] = { id, q: lastQ.slice(0, 500), src: test ? 'Chat thử' : 'Zalo' + (customer?.name ? ' – ' + customer.name : ''), at: Date.now() }; save(); }
@@ -75,6 +75,7 @@ export async function aiReply({ messages, test = false, customer = null }) {
     save();
   }
   out.images = out.images.map(id => d.kb[id]).filter(x => x?.images?.length).flatMap(x => x.images).slice(0, 6);
+  out.files = (out.files || []).map(id => d.kb[id]).filter(x => x?.files?.length).flatMap(x => x.files).slice(0, 3);
   return out;
 }
 
@@ -135,4 +136,42 @@ Khi phân vân giữa post và chat, hỏi lại bằng post với groups rỗng
     const j = m ? JSON.parse(m[0]) : null;
     return j && ['post', 'teach', 'chat'].includes(j.action) ? j : { action: 'chat' };
   } catch (e) { return { action: 'chat', error: e.message }; }
+}
+
+// ---- Học kiến thức từ chữ / ảnh / file do chủ gửi trên web ----
+const LEARN_SYS = `Bạn là trợ lý biên tập kiến thức cho bot chăm sóc khách của CFC Vietnam. Người quản lý vừa gửi tài liệu/ghi chú (chữ, ảnh, PDF, nội dung file). Hãy biến nó thành các MỤC KIẾN THỨC gọn gàng để bot dùng trả lời khách.
+
+NGUYÊN TẮC:
+1. GOM THEO CHỦ ĐỀ, không cắt vụn theo câu hay theo dòng. Mỗi mục là một chủ đề trọn vẹn khách có thể hỏi (ví dụ "Học phí khóa A", "Lịch học offline Hà Nội", "Chính sách hoàn phí"). Tài liệu dài thì chia thành nhiều mục theo chủ đề, mỗi mục thường 3–25 dòng. Tài liệu ngắn một ý thì chỉ một mục.
+2. GIỮ ĐẦY ĐỦ SỰ THẬT: số tiền, ngày giờ, tên, điều kiện, địa chỉ, số điện thoại... chép chính xác, không bỏ sót, không bịa thêm, không đoán. Chỗ nào không rõ thì để nguyên như tài liệu.
+3. Phần "answer" viết như kiến thức bot sẽ dùng: tiếng Việt, văn bản thuần (không markdown, không **, không #), xuống dòng/gạch đầu dòng "- " cho dễ đọc, tự đứng được (không viết "như trên", "xem phần trước").
+4. "question" là tiêu đề hoặc câu khách hay hỏi nhất của chủ đề. "keywords" là vài cách hỏi khác ngăn cách bằng dấu phẩy (có thể để trống). "category" là tên nhóm ngắn (Học phí, Lịch học, Chính sách, Dịch vụ, Quy trình…), ưu tiên dùng lại tên nhóm đã có.
+5. Phân loại "kind": faq (hỏi–đáp), info (thông tin sản phẩm/dịch vụ), script (kịch bản tư vấn), rule (QUY TẮC ỨNG XỬ của bot: "luôn…", "không được…", "khi khách … thì …").
+6. ĐỐI CHIẾU KIẾN THỨC ĐÃ CÓ (danh sách bên dưới): nếu nội dung mới nói về cùng chủ đề với một mục đã có (nhất là khi người gửi bảo cập nhật, thay đổi, sửa lại, lịch mới…) thì trả action "update" kèm "id" của mục đó và "answer" là BẢN ĐẦY ĐỦ SAU CẬP NHẬT (giữ phần cũ còn đúng, thay phần đã đổi). Không trùng thì action "new".
+7. Ảnh chụp tài liệu, bảng giá, lịch, thông báo: ĐỌC chữ trong ảnh và đưa vào "answer". Ảnh/PDF là tài liệu khách có thể cần nhận (brochure, bảng giá, lịch, poster, mẫu đơn) thì cho bot gửi kèm: ghi chỉ số file vào "files" của mục liên quan (chỉ số bắt đầu từ 0 theo thứ tự "DANH SÁCH FILE" bên dưới). Nếu người gửi nói rõ "gửi file này cho khách khi hỏi…" thì chắc chắn đính kèm vào mục đúng chủ đề. File chỉ là nguồn để đọc (ghi chú nội bộ, văn bản dài) thì KHÔNG đưa vào "files".
+8. Nếu nội dung không phải kiến thức (chào hỏi, lung tung) thì trả items rỗng và nói lý do ở "note".
+
+Chỉ trả về MỘT khối JSON, không giải thích ngoài JSON:
+{"items":[{"action":"new","id":"","kind":"faq","category":"","question":"","answer":"","keywords":"","files":[]}],"note":"một câu tóm tắt cho người gửi"}`;
+const KINDS = new Set(['faq', 'info', 'script', 'rule']);
+
+export async function aiLearn({ blocks = [], text = '', fileNames = [], part = '' }) {
+  const d = D();
+  if (process.env.AI_MOCK) { // thử nghiệm: mỗi đoạn cách nhau dòng trống thành một mục
+    const paras = text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    return { items: paras.map(p => ({ action: 'new', id: '', kind: 'faq', category: 'Thử', question: p.split('\n')[0].slice(0, 80), answer: p, keywords: '', files: fileNames.length ? [0] : [] })), note: 'MOCK ' + paras.length };
+  }
+  const list = Object.values(d.kb).slice(0, 500).map(x => `${x.id} | ${x.kind === 'rule' ? 'quy tắc' : 'kiến thức'} | ${x.category || ''} | ${String(x.question).slice(0, 90)}`).join('\n');
+  const sys = [{ type: 'text', text: LEARN_SYS + `\n\nKIẾN THỨC ĐÃ CÓ (mã | loại | nhóm | tiêu đề):\n${list || '(chưa có)'}\n\nDANH SÁCH FILE:\n${fileNames.map((n, i) => `${i}: ${n}`).join('\n') || '(không có)'}` }];
+  const content = [...blocks, { type: 'text', text: (part ? `[${part}]\n` : '') + (text || '(xem ảnh/file đính kèm)') }];
+  const r = await claude({ system: sys, messages: [{ role: 'user', content }], max_tokens: 12000 });
+  const raw = textOf(r), a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  let j; try { j = JSON.parse(raw.slice(a, b + 1)); } catch { throw err(502, 'Bot không sắp xếp được kiến thức lần này, bạn thử gửi lại hoặc chia nhỏ tài liệu'); }
+  const str = (v, n) => String(v ?? '').replace(/\*\*/g, '').trim().slice(0, n);
+  const items = (Array.isArray(j.items) ? j.items : []).map(x => {
+    const upd = x.action === 'update' && d.kb[String(x.id)];
+    return { action: upd ? 'update' : 'new', id: upd ? String(x.id) : '', kind: KINDS.has(x.kind) ? x.kind : (upd ? d.kb[String(x.id)].kind : 'faq'), category: str(x.category, 60), question: str(x.question, 200), answer: str(x.answer, 12000), keywords: str(x.keywords, 300),
+      files: [...new Set((Array.isArray(x.files) ? x.files : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < fileNames.length))] };
+  }).filter(x => x.question && x.answer);
+  return { items, note: str(j.note, 300) };
 }

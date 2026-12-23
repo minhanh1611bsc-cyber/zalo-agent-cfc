@@ -2,7 +2,7 @@
 import { D, cfg, save, event } from './store.js';
 import { Z, ThreadType, sendText, sendPost, online, syncGroups } from './zalo.js';
 import { aiReply, adminRoute } from './ai.js';
-import { loadImages } from './images.js';
+import { loadImages, readKbFile } from './images.js';
 import { onGroupMessage, remember, groupContext, eventsFor } from './vibe.js';
 import { log, norm, uid } from './util.js';
 import { capture } from './fwd.js';
@@ -56,9 +56,14 @@ async function send(threadId, text, type = ThreadType.User, quote) {
   await sendText(threadId, text, type, { quote });
 }
 async function sendKbImages(threadId, type, imgs) {
-  const list = loadImages(imgs.map(id => ({ id })));
+  const list = loadImages(imgs.map(i => (typeof i === 'string' ? { id: i } : i)));
   if (!list.length) return;
-  try { await sendPost(threadId, '', list); } catch (e) { log('Gửi ảnh kèm lỗi:', e.message); }
+  try { await sendPost(threadId, '', list, { type }); } catch (e) { log('Gửi ảnh kèm lỗi:', e.message); }
+}
+async function sendKbFiles(threadId, type, fs) {
+  const files = (fs || []).map(f => { const data = readKbFile(f.id); return data ? { data, name: f.name || 'tai-lieu' } : null; }).filter(Boolean);
+  if (!files.length) return;
+  try { await sendPost(threadId, '', [], { files, type }); } catch (e) { log('Gửi file kèm lỗi:', e.message); }
 }
 
 // ---- tìm nhóm theo tên ----
@@ -154,6 +159,7 @@ async function answer(threadId) {
     logLead(threadId, t, said, r.text);
     await send(threadId, r.text);
     if (r.images?.length) await sendKbImages(threadId, ThreadType.User, r.images);
+    if (r.files?.length) await sendKbFiles(threadId, ThreadType.User, r.files);
     log('→', t.name || threadId, r.miss ? '(thiếu thông tin)' : '', r.text.slice(0, 80).replace(/\n/g, ' '));
     if (!isAdmin(threadId)) event('khach', `Đã trả lời ${t.name || threadId}${r.miss ? ' (thiếu thông tin)' : ''}${r.lead ? ' · có thông tin liên hệ' : ''}`);
   } catch (e) { log('Lỗi trả lời', threadId, e.message); event('loi', `Lỗi trả lời ${t.name || threadId}: ${e.message}`); }
@@ -188,6 +194,7 @@ async function onGroup(msg) {
     t.hist.push({ role: 'assistant', content: r.text });
     await send(gid, r.text, ThreadType.Group, msg.data);
     if (r.images?.length) await sendKbImages(gid, ThreadType.Group, r.images);
+    if (r.files?.length) await sendKbFiles(gid, ThreadType.Group, r.files);
     event('nhom', `Đã trả lời ${name || 'ai đó'} ở "${g?.name || gid}"`, gid);
     log('→ nhóm', g?.name || gid, r.text.slice(0, 80).replace(/\n/g, ' '));
   } catch (e) { log('Lỗi trả lời nhóm', gid, e.message); event('loi', `Lỗi trả lời ở nhóm ${g?.name || gid}: ${e.message}`, gid); }
