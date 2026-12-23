@@ -38,7 +38,14 @@ try {
   const st = await call('POST', '/api/data', { op: 'kbStatus', ids: ['dr1'], status: 'on' }); ok(st.j.kb.find(x => x.id === 'dr1').status === 'on', 'bật nhiều mục');
   const dm = await call('POST', '/api/data', { op: 'delMany', col: 'kb', ids: ['dr1', 'dr2', it.id] });
   ok(!dm.j.kb.some(x => ['dr1', 'dr2', it.id].includes(x.id)), 'xóa nhiều mục một lúc');
-  ok(!fs.existsSync(path.join(dir, 'kbf', it.files[0].id)) && !fs.existsSync(path.join(dir, 'img', it.images[0].id + '.jpg')), 'xóa mục thì dọn luôn ảnh/file đính kèm');
+  const fileOnDisk = path.join(dir, 'kbf', it.files[0].id), imgOnDisk = path.join(dir, 'img', it.images[0].id + '.jpg');
+  ok(dm.j.trash.length === 3 && fs.existsSync(fileOnDisk) && fs.existsSync(imgOnDisk), 'xóa là vào thùng rác, ảnh/file đính kèm vẫn giữ');
+  const rs = await call('POST', '/api/data', { op: 'trashRestore', ids: [it.id] });
+  const back = rs.j.kb.find(x => x.id === it.id); ok(back && back.images.length === 1 && back.files.length === 1 && rs.j.trash.length === 2 && !back.deletedAt, 'khôi phục lại đủ cả ảnh/file đính kèm');
+  await call('POST', '/api/data', { op: 'del', col: 'kb', id: it.id });
+  const pg = await call('POST', '/api/data', { op: 'trashPurge', ids: [it.id] });
+  ok(!pg.j.trash.some(x => x.id === it.id) && !fs.existsSync(fileOnDisk) && !fs.existsSync(imgOnDisk), 'xóa hẳn khỏi thùng rác thì mới dọn ảnh/file');
+  const em = await call('POST', '/api/data', { op: 'trashPurge', all: true }); ok(em.j.trash.length === 0, 'dọn sạch thùng rác');
   // 5. Đính kèm tay
   const kf = await call('POST', '/api/kbfile', { name: 'mau-don.pdf', data: pdf.toString('base64') }); ok(kf.j.kind === 'file' && kf.j.ref.name === 'mau-don.pdf', 'đính kèm file bằng tay');
   ok((await call('POST', '/api/learn', {})).s === 400, 'gửi trống bị từ chối');
