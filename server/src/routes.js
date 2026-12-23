@@ -4,6 +4,7 @@ import { aiReply, genPost, genVibe } from './ai.js';
 import { saveImage, readImage, deleteImage, saveImageBuf, saveKbFile, gcKbFiles } from './images.js';
 import { imageType, imageSize } from './media.js';
 import { startLearn, saveLearn } from './learn.js';
+import { usageInfo, setBalance } from './usage.js';
 import { uid, cleanStyles, cleanMentions } from './util.js';
 import { toPost, dropItem } from './fwd.js';
 
@@ -27,7 +28,7 @@ const statusInfo = () => {
   return { zalo: { status: Z.status, me: Z.me, qr: Z.qr, scanned: Z.scanned, error: Z.error, since: Z.since, hasSession: hasSession() },
     groups: { total: gs.length, post: gs.filter(g => g.allowPost === 'on').length, vibe: gs.filter(g => g.vibe === 'on').length, noReply: gs.filter(g => g.replyTag === 'off').length, syncedAt: d.state.groupsAt || 0 },
     queue: Object.values(d.posts).filter(p => p.status === 'scheduled' || p.status === 'sending').length,
-    botOn: cfg().botOn !== 'off', now: Date.now(), uptime: Math.round(process.uptime()) };
+    botOn: cfg().botOn !== 'off', ai: usageInfo(), now: Date.now(), uptime: Math.round(process.uptime()) };
 };
 
 export const routes = {
@@ -61,6 +62,7 @@ export const routes = {
         for (const id of ids) if (d.trash?.[id]) { gone.push(d.trash[id]); delete d.trash[id]; }
         gcKbFiles(gone, allKb(), others()); break;
       }
+      case 'balance': { const v = Number(b.usd); if (!Number.isFinite(v) || v < 0 || v > 100000) throw bad('Số dư không hợp lệ'); setBalance(v); break; }
       case 'kbStatus': { // bật / chuyển nháp nhiều mục
         if (!Array.isArray(b.ids) || !['on', 'draft'].includes(b.status)) throw bad('Dữ liệu không hợp lệ');
         for (const id of b.ids.slice(0, 2000)) if (d.kb[id]) { d.kb[id].status = b.status; d.kb[id].updatedAt = Date.now(); } break;

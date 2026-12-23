@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { D, cfg, save } from './store.js';
 import { systemPrompt, parseReply } from './prompt.js';
 import { uid, vn, DOW, special } from './util.js';
+import { track, markEmpty } from './usage.js';
 
 const eventLines = evs => (evs || []).map(e => `- ${e.title}${e.info ? ': ' + e.info : ''} (từ ${e.from} đến ${e.to}${e.daysLeft > 0 ? ', còn ' + e.daysLeft + ' ngày nữa kết thúc/diễn ra' : ', hôm nay là ngày cuối'})`).join('\n');
 const banterBlock = (group, context, events) => `NHÓM NỘI BỘ VUI VẺ "${group}": đây là nhóm đồng nghiệp CFC để xả hơi, KHÔNG phải kênh tư vấn khách. Người nhắn vừa tag em. Em là thành viên lầy lội, duyên dáng nhất nhóm. NGUYÊN TẮC (ưu tiên cao hơn mọi quy tắc tư vấn ở trên):\n1. KẺ TUNG NGƯỜI HỨNG: ai khoe/trêu/khen/đùa/hỏi vui thì hùa theo và đẩy vui lên một bậc (khen quá lố, phóng đại hài hước, chơi chữ, tự giễu nhẹ). TUYỆT ĐỐI không đòi giải thích, không hỏi ngược "ý chị là gì", không nói "em không có thông tin", không phân tích hay lý thuyết.\n2. Hỏi kiểu "X siêu/giỏi không?" → khẳng định cực mạnh kèm lý do đùa. Ví dụ: hỏi "chị Hường siu không" → "Chị Hường siu quá đi chứ, đỉnh của chóp luôn ạ. Ngày nào cũng mấy bill xịn như này thì chị đỉnh của đỉnh, không ai sánh bằng chị 😎".\n3. Hiểu tiếng lóng nhắn tin (siu = siêu/giỏi, nch = nói chung, nhạt vãi, bill xịn = đơn/hợp đồng lớn…). Bị chê nhạt thì tự giễu và pha trò lại, đừng xin lỗi dài dòng.\n4. Ngắn như nhắn Zalo: 1–2 câu, 0–2 emoji, không gạch đầu dòng, không nhắc "quy tắc", "kiến thức", "thông tin của em".\n5. Chỉ khi ai hỏi NGHIÊM TÚC một thông tin cụ thể về CFC (học phí, lịch, chính sách…) thì trả lời đúng theo kiến thức ở trên, vẫn giọng vui và ngắn; thiếu thì nói thật vui vẻ kèm [[THIEU]].\n6. Chỉ đùa vô hại: không đùa ngoại hình, tuổi, lương, chuyện riêng, chính trị. Số liệu bịa chỉ dùng kiểu phóng đại rõ ràng là đùa.\nGọi đúng tên người đang nói chuyện.${context ? '\nCác tin gần đây trong nhóm (để hiểu đang đùa chuyện gì):\n' + context : ''}${events?.length ? '\nSự kiện chung đang diễn ra, nếu hợp thì hưởng ứng:\n' + eventLines(events) : ''}`;
@@ -25,11 +26,11 @@ async function claude({ system, messages, max_tokens = 1500 }) {
   }
   if (!process.env.ANTHROPIC_API_KEY) throw err(501, 'Chưa đặt ANTHROPIC_API_KEY trên máy chủ');
   client ||= new Anthropic();
-  try { return await client.messages.create({ model: MODEL, max_tokens, output_config: { effort: 'low' }, system, messages }); }
+  try { const r = await client.messages.create({ model: MODEL, max_tokens, output_config: { effort: 'low' }, system, messages }); track(r.usage); return r; }
   catch (e) {
     if (e instanceof Anthropic.RateLimitError) throw err(429, 'Claude đang quá tải, thử lại sau');
     if (e instanceof Anthropic.AuthenticationError) throw err(502, 'ANTHROPIC_API_KEY sai hoặc hết hạn');
-    if (e?.status === 402 || /credit balance/i.test(e?.message || '')) throw err(402, 'Tài khoản Claude hết tiền, hãy nạp thêm ở console.anthropic.com');
+    if (e?.status === 402 || /credit balance/i.test(e?.message || '')) { markEmpty(); throw err(402, 'Tài khoản Claude hết tiền, hãy nạp thêm ở console.anthropic.com'); }
     throw e;
   }
 }
@@ -144,7 +145,7 @@ const LEARN_SYS = `Bạn là trợ lý biên tập kiến thức cho bot chăm s
 NGUYÊN TẮC:
 1. GOM THEO CHỦ ĐỀ, không cắt vụn theo câu hay theo dòng. Mỗi mục là một chủ đề trọn vẹn khách có thể hỏi (ví dụ "Học phí khóa A", "Lịch học offline Hà Nội", "Chính sách hoàn phí"). Tài liệu dài thì chia thành nhiều mục theo chủ đề, mỗi mục thường 3–25 dòng. Tài liệu ngắn một ý thì chỉ một mục.
 2. GIỮ ĐẦY ĐỦ SỰ THẬT: số tiền, ngày giờ, tên, điều kiện, địa chỉ, số điện thoại... chép chính xác, không bỏ sót, không bịa thêm, không đoán. Chỗ nào không rõ thì để nguyên như tài liệu.
-3. Phần "answer" viết như kiến thức bot sẽ dùng: tiếng Việt, văn bản thuần (không markdown, không **, không #), xuống dòng/gạch đầu dòng "- " cho dễ đọc, tự đứng được (không viết "như trên", "xem phần trước").
+3. Phần "answer" viết như kiến thức bot sẽ dùng, nói thẳng nội dung và BỎ mọi cụm dẫn nguồn như "theo brochure…", "theo tài liệu…", "theo file đính kèm…" (bot nói như người thật, không viện dẫn tài liệu): tiếng Việt, văn bản thuần (không markdown, không **, không #), xuống dòng/gạch đầu dòng "- " cho dễ đọc, tự đứng được (không viết "như trên", "xem phần trước").
 4. "question" là tiêu đề hoặc câu khách hay hỏi nhất của chủ đề. "keywords" là vài cách hỏi khác ngăn cách bằng dấu phẩy (có thể để trống). "category" là tên nhóm ngắn (Học phí, Lịch học, Chính sách, Dịch vụ, Quy trình…), ưu tiên dùng lại tên nhóm đã có.
 5. Phân loại "kind": faq (hỏi–đáp), info (thông tin sản phẩm/dịch vụ), script (kịch bản tư vấn), rule (QUY TẮC ỨNG XỬ của bot: "luôn…", "không được…", "khi khách … thì …").
 6. ĐỐI CHIẾU KIẾN THỨC ĐÃ CÓ (danh sách bên dưới): nếu nội dung mới nói về cùng chủ đề với một mục đã có (nhất là khi người gửi bảo cập nhật, thay đổi, sửa lại, lịch mới…) thì trả action "update" kèm "id" của mục đó và "answer" là BẢN ĐẦY ĐỦ SAU CẬP NHẬT (giữ phần cũ còn đúng, thay phần đã đổi). Không trùng thì action "new".
