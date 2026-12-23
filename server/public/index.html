@@ -74,6 +74,12 @@ pre{background:var(--blue2);border-radius:10px;padding:14px;max-height:320px;ove
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute)}
 .tog{display:inline-flex;align-items:center;gap:6px;min-height:36px}.tog input{width:20px;height:20px;accent-color:var(--blue)}
+[hidden]{display:none!important}
+.lnbox{border:2px dashed var(--line);border-radius:14px;padding:12px;background:#fff}.lnbox.over{border-color:var(--blue);background:var(--blue2)}.lnbox textarea{border:0;outline:0;box-shadow:none;resize:vertical;min-height:110px;padding:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{display:inline-flex;align-items:center;gap:6px;background:var(--blue2);border-radius:99px;padding:3px 6px 3px 10px;font-size:13px;max-width:100%}.chip img{width:24px;height:24px;object-fit:cover;border-radius:6px}.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}.chip button{min-height:22px;width:22px;padding:0;border-radius:99px;border:0;background:#0002;line-height:1}
+.lnc{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:#fff}.lnc.off{opacity:.5}.lnc textarea{min-height:120px}.lnc .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.lnc .hd label{display:flex;gap:6px;align-items:center;font-weight:600;margin:0}.lnc .hd input{width:18px;min-height:0}.lnc pre{white-space:pre-wrap;font:13px/1.4 inherit;color:var(--mute);margin:6px 0 0}
+.lnf{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px}.lnf label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400}.lnf input{width:16px;min-height:0}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes sp{to{transform:rotate(360deg)}}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.thumbs .th{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--blue2)}.thumbs img{width:100%;height:100%;object-fit:cover}.thumbs button{position:absolute;top:2px;right:2px;min-height:26px;width:26px;padding:0;border-radius:99px;background:#000a;color:#fff;border:0}
 .gpick{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.gpick label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;font-weight:500;font-size:15px;border-radius:8px}.gpick label:hover{background:var(--blue2)}.gpick input{width:18px;height:18px;flex:none;accent-color:var(--blue)}
 .zdot{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:8px;background:#aab}.zdot.on{background:var(--green)}.zdot.mid{background:#e0a100}.zdot.off{background:var(--coral)}
@@ -148,23 +154,37 @@ td select{width:auto;min-height:36px;padding:4px 8px}
    <div class="ws">
     <div class="card">
      <div class="bar"><input id="q" type="search" placeholder="Tìm câu hỏi, nội dung…" aria-label="Tìm"><select id="fCat" aria-label="Nhóm"></select><select id="fSt" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="on">Đang dùng</option><option value="draft">Nháp</option></select></div>
-     <div class="bar"><button class="pri" id="new">+ Thêm mục</button><button id="impBtn">Nhập hàng loạt</button></div>
+     <div class="bar"><button class="pri" id="lnBtn">+ Nạp kiến thức</button><button id="new">Thêm tay 1 mục</button><button id="selBtn">Chọn nhiều</button></div>
+     <div class="banner" id="draftBar" hidden style="margin:0 0 10px"><p style="margin:0" id="draftTxt"></p><div class="acts"><button id="dOn" class="pri">Bật tất cả</button><button id="dView">Chỉ xem nháp</button><button id="dDel" class="dan">Xóa tất cả nháp</button></div></div>
+     <div class="bar" id="selBar" hidden style="align-items:center"><b id="selN">0 đã chọn</b><button id="selAll">Chọn hết (đang lọc)</button><button id="selNone">Bỏ chọn</button><button id="selOn">Bật</button><button id="selDraft">Chuyển nháp</button><button id="selDel" class="dan">Xóa</button><button id="selX">Xong</button></div>
      <p class="hint" id="cntLine"></p>
      <div class="list" id="list"></div>
     </div>
     <div class="card" id="ed">
+     <div id="learn" hidden>
+      <h2>Nạp kiến thức cho bot</h2>
+      <p class="hint">Nhắn như nhắn cho người thật: <b>gõ chữ</b>, <b>dán ảnh</b> (Ctrl+V), <b>kéo thả hoặc đính kèm file</b> (txt, Word, Excel, PowerPoint, PDF, ảnh…). Bot tự đọc, gom thành các mục theo chủ đề, đối chiếu với kiến thức cũ để cập nhật. Bạn xem lại rồi mới bấm Lưu.</p>
+      <div class="lnbox" id="lnBox">
+       <textarea id="lnTxt" placeholder="Ví dụ: Từ tháng 1, lịch học offline Hà Nội chuyển sang Thứ 5 và Thứ 6. Hoặc dán cả bảng giá, chính sách…  Muốn bot gửi file/ảnh cho khách thì đính kèm và ghi “gửi file này khi khách hỏi học phí”." aria-label="Nội dung nạp"></textarea>
+       <div class="chips" id="lnChips"></div>
+       <div class="acts" style="margin:0"><button type="button" id="lnAtt">📎 Đính kèm ảnh/file</button><input type="file" id="lnFile" multiple hidden><button type="button" class="pri" id="lnGo">Gửi cho bot học</button><span class="hint" id="lnMsg" role="status"></span></div>
+      </div>
+      <div id="lnRes"></div>
+      <details style="margin-top:16px"><summary>Nhập bảng CSV/JSON có sẵn (nâng cao)</summary><p class="hint">Dành cho file bảng có cột câu hỏi – câu trả lời. File văn bản thường thì dùng khung phía trên.</p><button type="button" id="impBtn">Mở màn hình nhập CSV/JSON</button></details>
+     </div>
      <form id="form">
       <h2 id="edT">Thêm mục mới</h2>
       <div class="row2"><div><label for="fKind">Loại</label><select id="fKind"><option value="faq">Câu hỏi – trả lời</option><option value="info">Thông tin sản phẩm</option><option value="script">Kịch bản tư vấn</option><option value="rule">Quy tắc cho bot</option></select></div><div><label for="fs">Trạng thái</label><select id="fs"><option value="on">Đang dùng</option><option value="draft">Nháp – bot chưa dùng</option></select></div></div>
       <label for="fq">Câu hỏi / tiêu đề *</label><input id="fq" required>
       <label for="fa">Câu trả lời / nội dung *</label><textarea id="fa" required rows="9"></textarea>
       <div class="row2"><div><label for="fc">Nhóm</label><input id="fc" list="cats"><datalist id="cats"></datalist></div><div><label for="fk">Từ khóa, cách hỏi khác</label><input id="fk"></div></div>
+      <div id="attBox"><label>Ảnh &amp; file bot có thể gửi kèm cho khách</label><div class="chips" id="attList"></div><button type="button" id="attAdd">+ Đính kèm ảnh/file</button><input type="file" id="attFile" multiple hidden><p class="hint">Khi khách hỏi đúng chủ đề này, bot sẽ gửi kèm các ảnh/file ở đây sau câu trả lời.</p></div>
       <div id="flagBox"></div>
       <details id="more"><summary>Thông tin cho tư vấn viên (khai thác, hot lead, chuyển giao)</summary>
        <label for="fNeed">Thông tin cần khai thác từ khách</label><textarea id="fNeed" rows="3"></textarea>
        <label for="fHot">Tín hiệu hot lead</label><textarea id="fHot" rows="2"></textarea>
        <label for="fAct">Hành động xử lý & chuyển giao</label><textarea id="fAct" rows="2"></textarea>
-       <label for="fAtt">File đính kèm gửi khách</label><input id="fAtt">
+       <label for="fAtt">Ghi chú tài liệu liên quan <small>(chỉ là chữ ghi chú)</small></label><input id="fAtt">
        <label for="fOld">Phiên bản trả lời cũ <small>(lưu để đối chiếu)</small></label><textarea id="fOld" rows="3"></textarea>
        <label for="fFlag">Ghi chú cần xử lý <small>(xóa trống khi đã xử lý)</small></label><input id="fFlag">
       </details>
@@ -176,7 +196,7 @@ td select{width:auto;min-height:36px;padding:4px 8px}
       <p class="hint">Dán CSV cột <b>cau_hoi, cau_tra_loi, nhom, tu_khoa</b> (dòng đầu là tiêu đề), hoặc chọn file .csv/.json sao lưu từ app này.</p>
       <label for="impTxt">Dữ liệu</label><textarea id="impTxt" rows="8"></textarea>
       <label for="impFile">Hoặc chọn file</label><input id="impFile" type="file" accept=".csv,.json,.txt">
-      <div class="acts"><button class="pri" id="impGo">Nhập (dạng nháp)</button><button id="impX">Đóng</button></div>
+      <div class="acts"><button class="pri" id="impGo">Nhập và bật luôn</button><button id="impX">Đóng</button></div>
      </div>
     </div>
    </div>
@@ -403,6 +423,7 @@ const KIND={faq:'Câu hỏi – trả lời',info:'Thông tin',script:'Kịch b�
 const LST=['Đồng ý được liên hệ','Đang cân nhắc','Chưa đồng ý','Đã chuyển CSKH','Đã đăng ký','Không phù hợp'];
 const OPSDEF={botOn:'on',pauseH:'2',groupReply:'on',postGapMin:'25',postGapMax:'60',postMaxPerDay:'300',vibeOn:'on',vibeMorning:'on',vibeMorningTime:'07:50',vibeEvening:'on',vibeEveningTime:'21:00',vibeWeekend:'off',vibeBirthday:'on',vibeBirthdayTime:'08:00',vibeCongrats:'on',vibeWelcome:'on',vibeChatPct:'30',vibeChatGapMin:'4',vibeEvtAmTime:'09:00',vibeEvtPmTime:'16:30',vibeEvtChatPct:'60',vibeMaxPerDay:'14',vibeMinGapMin:'20',vibeQuietFrom:'22:30',vibeQuietTo:'06:30',vibeStyle:''};
 const DEF={...OPSDEF,botName:'Đồng hành Cfc',selfCall:'em',aliases:'Đồng hành CFC, CFC Vietnam, CFC',role:'Trợ lý AI tư vấn khách hàng trên kênh Zalo Hotline của CFC Vietnam: giải thích chương trình Quản trị tài chính toàn diện và dịch vụ tư vấn, tìm hiểu vấn đề của khách, gợi ý cấp học phù hợp và kết nối bộ phận tư vấn.',tone:'Xưng “em”, gọi khách “Anh/Chị”. Lịch sự, tự nhiên, mỗi lượt 2–5 câu ngắn, cuối lượt hỏi tối đa 1–2 câu. Không thổi phồng, không giục chốt.',greet:'Dạ, CFC Vietnam xin chào Anh/Chị ạ.',hotline:'0376 557 860 hoặc 0342 968 985',cskh:'Khánh Hường – 0961692386',web:'https://cfcvietnam.vn/',email:'tuvantaichinh@cfcvietnam.vn',addr:'Tầng 4 Khu TTTM Grand Plaza, 117 Trần Duy Hưng, phường Yên Hòa, Hà Nội',handoff:'Khách hỏi lịch khai giảng, học phí, ưu đãi, chính sách, thanh toán; khách muốn gặp người thật; khách đồng ý để lại SĐT/Zalo → chuyển CSKH.',fallback:'Dạ em sẽ check lại quy định mới nhất rồi sẽ báo lại anh/chị ngay ạ',botOn:'on',pauseH:'2',groupReply:'on'};
+let ATT={images:[],files:[]},LN={files:[],busy:false,res:null},SELMODE=false,SELS=new Set();
 let GROUPS=[],FWD=[],POSTS=[],BDAYS=[],OCC=[],ADMREQ=[],ST=null,KB=[],GAPS=[],LEADS=[],CFG={...DEF},sel=null,lsel=null,db=null,live=false,gotKb=false,hist=[],busy=false,view='home',kbMode='kb';
 
 /* ---------- storage ---------- */
@@ -422,7 +443,7 @@ const fail=e=>{console.error(e);toast('Không lưu được: '+(e&&e.message||'l
 /* ---------- navigation ---------- */
 function go(v){view=v;if(v==='rules'){kbMode='rule';v='kb'}else if(v==='kb')kbMode='kb';
  $$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
- if(v==='kb'){$('#kbH').textContent=kbMode==='rule'?'Quy tắc cho bot':'Kiến thức';$('#kbSmall').textContent='ĐÀO TẠO';renderCats();renderList();if(!sel)openItem(null)}
+ if(v==='kb'){$('#kbH').textContent=kbMode==='rule'?'Quy tắc cho bot':'Kiến thức';$('#kbSmall').textContent='ĐÀO TẠO';renderCats();renderList();if(!sel)openLearn()}
  if(v==='exp')renderExp();goExtra(v);if(v==='test')renderChat();if(v==='leads'&&!lsel)openLead(null);
  try{localStorage.setItem('zkb2_view',view)}catch(e){}window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
@@ -431,13 +452,18 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b
 const inMode=x=>kbMode==='rule'?x.kind==='rule':x.kind!=='rule';
 const cats=()=>[...new Set(KB.filter(inMode).map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
 function renderCats(){const cs=cats(),v=$('#fCat').value;$('#fCat').innerHTML='<option value="">Mọi nhóm</option>'+cs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('');$('#cats').innerHTML=[...new Set(KB.map(x=>x.category))].map(c=>`<option value="${esc(c)}">`).join('')}
+const attN=x=>(x.images||[]).length+(x.files||[]).length;
 function renderList(){const q=norm($('#q').value),c=$('#fCat').value,st=$('#fSt').value;
  const rows=KB.filter(x=>inMode(x)&&(!c||x.category===c)&&(!st||x.status===st)&&(!q||norm(x.question+' '+x.answer+' '+(x.keywords||'')).includes(q))).sort(ord);
  $('#cntLine').textContent=rows.length+' mục';
- $('#list').innerHTML=rows.length?rows.map(x=>`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p><span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`}
+ const dr=KB.filter(x=>inMode(x)&&x.status==='draft');$('#draftBar').hidden=!dr.length;$('#draftTxt').innerHTML='📝 Có <b>'+dr.length+'</b> mục đang ở trạng thái <b>Nháp</b>: bot <b>chưa dùng</b> các mục này để trả lời khách.';
+ $('#selBar').hidden=!SELMODE;$('#selBtn').textContent=SELMODE?'Thoát chọn nhiều':'Chọn nhiều';$('#selN').textContent=SELS.size+' đã chọn';
+ const tags=x=>`<span class="tag">${esc(x.category||KIND[x.kind])}</span>${x.status==='draft'?'<span class="tag off">Nháp</span>':''}${attN(x)?`<span class="tag g">📎 ${attN(x)} đính kèm</span>`:''}${x.flag?'<span class="tag r">Cần xử lý</span>':''}`;
+ $('#list').innerHTML=rows.length?rows.map(x=>SELMODE?`<label class="item card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-ck="${esc(x.id)}" ${SELS.has(x.id)?'checked':''} style="width:18px;min-height:0;margin-top:4px"><span style="flex:1;min-width:0"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</span></label>`:`<button class="item card" data-id="${esc(x.id)}" aria-current="${sel===x.id}"><b>${esc(x.question)}</b><p>${esc(x.answer)}</p>${tags(x)}</button>`).join(''):`<div class="empty">${KB.length?'Không có mục nào khớp.':'Chưa có dữ liệu.'}</div>`;
+ renderList.rows=rows}
 const ord=(a,b)=>(a.priority||0)-(b.priority||0)||(a.category||'').localeCompare(b.category||'','vi')||String(a.src||'').localeCompare(String(b.src||''),'vi',{numeric:true});
 const F={fq:'question',fa:'answer',fc:'category',fk:'keywords',fNeed:'needInfo',fHot:'hotLead',fAct:'action',fAtt:'attach',fOld:'oldAnswer',fFlag:'flag'};
-function openItem(id,pre){$('#form').hidden=false;$('#imp').hidden=true;sel=id;const x=KB.find(k=>k.id===id);
+function openItem(id,pre){$('#form').hidden=false;$('#imp').hidden=true;$('#learn').hidden=true;sel=id;const x=KB.find(k=>k.id===id);ATT={images:[...(x?.images||[])],files:[...(x?.files||[])]};renderAtt();
  $('#edT').textContent=x?'Sửa mục':'Thêm mục mới';for(const k in F)$('#'+k).value=x?x[F[k]]||'':'';
  if(!x&&pre)$('#fq').value=pre;$('#fKind').value=x?x.kind:(kbMode==='rule'?'rule':'faq');$('#fs').value=x?x.status:'on';
  $('#flagBox').innerHTML=x&&x.flag?`<div class="flag">⚠ ${esc(x.flag)}</div>`:'';$('#more').open=!!(x&&(x.needInfo||x.flag||x.oldAnswer));
@@ -447,18 +473,72 @@ $('#new').onclick=()=>{openItem(null);$('#fq').focus()};$('#cancel').onclick=()=
 ['#q','#fCat','#fSt'].forEach(s=>$(s).addEventListener('input',renderList));
 $('#cp1').onclick=()=>copy($('#fq').value+'\n'+$('#fa').value);
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const old=KB.find(k=>k.id===sel)||{};
- const it={...old,id:old.id||uid(),kind:$('#fKind').value,status:$('#fs').value,createdAt:old.createdAt||Date.now()};for(const k in F)it[F[k]]=$('#'+k).value.trim();
+ const it={...old,id:old.id||uid(),kind:$('#fKind').value,status:$('#fs').value,createdAt:old.createdAt||Date.now()};for(const k in F)it[F[k]]=$('#'+k).value.trim();it.images=ATT.images;it.files=ATT.files;
  try{await put('kb',it);sel=it.id;toast('Đã lưu');const g=$('#form').dataset.gap;if(g){await del('gaps',g);$('#form').dataset.gap=''}setTimeout(()=>openItem(it.id),50)}catch(er){fail(er)}});
 let arm=0;$('#del').onclick=async()=>{if(Date.now()-arm>3000){arm=Date.now();$('#del').textContent='Bấm lần nữa để xóa';setTimeout(()=>$('#del').textContent='Xóa',3000);return}try{await del('kb',sel);toast('Đã xóa');openItem(null)}catch(er){fail(er)}};
 /* import */
-$('#impBtn').onclick=()=>{$('#form').hidden=true;$('#imp').hidden=false};$('#impX').onclick=()=>openItem(null);
+$('#impBtn').onclick=()=>{$('#form').hidden=true;$('#learn').hidden=true;$('#imp').hidden=false};$('#impX').onclick=()=>openLearn();
 $('#impFile').onchange=async e=>{const f=e.target.files[0];if(f)$('#impTxt').value=await f.text()};
 function parseCSV(t){const out=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'&&t[i+1]=='"'){c+='"';i++}else if(ch=='"')q=false;else c+=ch}else if(ch=='"')q=true;else if(ch==','||ch==';'||ch=='\t'){r.push(c);c=''}else if(ch=='\n'){r.push(c);out.push(r);r=[];c=''}else if(ch!='\r')c+=ch}if(c||r.length){r.push(c);out.push(r)}return out.filter(x=>x.some(v=>v.trim()))}
 $('#impGo').onclick=async()=>{const t=$('#impTxt').value.trim().replace(/^﻿/,'');if(!t)return toast('Chưa có dữ liệu');let items=[];
  try{if(t[0]=='['||t[0]=='{'){const j=JSON.parse(t);items=(Array.isArray(j)?j:j.kb||[])}else{const rows=parseCSV(t);const body=/cau|question/.test(norm(rows[0].join(',')))?rows.slice(1):rows;items=body.map(r=>({question:r[0],answer:r[1],category:r[2]||'',keywords:r[3]||''}))}}catch(er){return toast('Không đọc được dữ liệu')}
  items=items.filter(x=>x.question&&x.answer);if(!items.length)return toast('Không có dòng hợp lệ');$('#impGo').disabled=true;let n=0;
- for(const x of items){try{await put('kb',{kind:'faq',priority:0,...x,id:x.id&&!KB.some(k=>k.id===x.id)?x.id:uid(),status:x.id?x.status||'draft':'draft',createdAt:Date.now()});n++}catch(er){fail(er);break}}
- $('#impGo').disabled=false;$('#impTxt').value='';toast('Đã nhập '+n+' mục');openItem(null)};
+ for(const x of items){try{await put('kb',{kind:'faq',priority:0,...x,id:x.id&&!KB.some(k=>k.id===x.id)?x.id:uid(),status:x.id?x.status||'on':'on',createdAt:Date.now()});n++}catch(er){fail(er);break}}
+ $('#impGo').disabled=false;$('#impTxt').value='';toast('Đã nhập '+n+' mục (bot dùng được ngay)');openLearn()};
+
+
+/* ---------- nạp kiến thức kiểu nhắn tin ---------- */
+const rd=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('Không đọc được file '+f.name));r.readAsDataURL(f)});
+async function packFile(f){if(f.size>12*1024*1024)throw new Error('File "'+f.name+'" quá lớn (tối đa 12MB)');
+ if(/^image\/(jpeg|png|webp)/.test(f.type)){const s=await shrink(f);return{name:(f.name||'anh').replace(/\.[^.]+$/,'')+'.jpg',data:s.data,thumb:s.data,w:s.w,h:s.h}}
+ return{name:f.name||'tep',data:await rd(f)}}
+function openLearn(){$('#form').hidden=true;$('#imp').hidden=true;$('#learn').hidden=false;sel=null;renderList();renderLn()}
+function renderLn(){$('#lnChips').innerHTML=LN.files.map((f,i)=>`<span class="chip">${f.thumb?`<img src="${f.thumb}" alt="">`:'📎'}<span>${esc(f.name)}</span><button type="button" data-lx="${i}" aria-label="Bỏ file">×</button></span>`).join('');
+ const r=LN.res;if(!r){$('#lnRes').innerHTML='';return}
+ const sk=r.skipped.length?`<p class="hint">Không đọc được nội dung: ${r.skipped.map(x=>esc(x.name)+' ('+esc(x.why)+')').join('; ')}. Bạn vẫn có thể đính kèm để bot gửi cho khách.</p>`:'';
+ if(!r.items.length){$('#lnRes').innerHTML=`<div class="banner" style="margin-top:12px"><p style="margin:0">${esc(r.note||'Bot không tìm thấy kiến thức nào để lưu trong nội dung này.')}</p></div>${sk}`;return}
+ const n=r.items.filter(x=>x._on).length;
+ $('#lnRes').innerHTML=`<h2 style="margin-top:18px">Bot đã sắp xếp thành ${r.items.length} mục</h2><p class="hint">${esc(r.note||'')} Sửa trực tiếp nếu cần, bỏ tick mục nào không muốn lưu.</p>${sk}`+r.items.map((x,i)=>`<div class="lnc ${x._on?'':'off'}" data-i="${i}"><div class="hd"><label><input type="checkbox" data-f="_on" ${x._on?'checked':''}> Lưu mục này</label><span class="tag ${x.action==='update'?'off':'g'}">${x.action==='update'?'Cập nhật mục cũ':'Mới'}</span><select data-f="kind" aria-label="Loại" style="width:auto"><option value="faq" ${x.kind==='faq'?'selected':''}>Hỏi – đáp</option><option value="info" ${x.kind==='info'?'selected':''}>Thông tin</option><option value="script" ${x.kind==='script'?'selected':''}>Kịch bản</option><option value="rule" ${x.kind==='rule'?'selected':''}>Quy tắc cho bot</option></select></div>
+  <input data-f="question" value="${esc(x.question)}" aria-label="Tiêu đề"><textarea data-f="answer" aria-label="Nội dung" style="margin-top:6px">${esc(x.answer)}</textarea>
+  <div class="row2" style="margin-top:6px"><input data-f="category" value="${esc(x.category)}" placeholder="Nhóm" aria-label="Nhóm"><input data-f="keywords" value="${esc(x.keywords)}" placeholder="Cách hỏi khác" aria-label="Từ khóa"></div>
+  ${x.old?`<details><summary>Xem bản cũ của mục này</summary><pre>${esc(x.old.question+'\n'+x.old.answer)}</pre></details>`:''}
+  ${r.files.length?`<div class="lnf"><b>📎 Cho bot gửi kèm cho khách:</b>${r.files.map((f,j)=>`<label><input type="checkbox" data-fj="${j}" ${x.files.includes(j)?'checked':''}> ${esc(f.name)}</label>`).join('')}</div>`:''}</div>`).join('')
+  +`<div class="acts"><button class="pri" id="lnSave" ${n?'':'disabled'}>Lưu ${n} mục và bật cho bot</button><button id="lnReset">Làm lại</button></div>`}
+async function lnAdd(list){for(const f of list){if(LN.files.length>=10){toast('Tối đa 10 file mỗi lần');break}try{LN.files.push(await packFile(f))}catch(er){fail(er)}}renderLn()}
+$('#lnBtn').onclick=()=>{openLearn();$('#lnTxt').focus()};
+$('#lnAtt').onclick=()=>$('#lnFile').click();$('#lnFile').onchange=async e=>{const l=[...e.target.files];e.target.value='';await lnAdd(l)};
+$('#lnChips').addEventListener('click',e=>{const b=e.target.closest('[data-lx]');if(b){LN.files.splice(+b.dataset.lx,1);renderLn()}});
+$('#lnTxt').addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();lnAdd(fs)}});
+const lb=$('#lnBox');['dragenter','dragover'].forEach(t=>lb.addEventListener(t,e=>{e.preventDefault();lb.classList.add('over')}));['dragleave','drop'].forEach(t=>lb.addEventListener(t,e=>{e.preventDefault();lb.classList.remove('over')}));
+lb.addEventListener('drop',e=>lnAdd([...e.dataTransfer.files]));
+$('#lnGo').onclick=async()=>{if(LN.busy)return;const text=$('#lnTxt').value.trim();if(!text&&!LN.files.length)return toast('Bạn chưa gõ hoặc đính kèm gì');if(!live)return toast('Cần đăng nhập vào máy chủ');
+ LN.busy=true;$('#lnGo').disabled=true;$('#lnMsg').innerHTML='<span class="spin"></span>Bot đang đọc và sắp xếp… (khoảng 10–60 giây, tài liệu dài thì lâu hơn)';
+ try{const r=await api('/api/learn',{text,files:LN.files.map(f=>({name:f.name,data:f.data}))});r.items.forEach(x=>x._on=true);LN.res=r;renderLn();$('#lnRes').scrollIntoView({behavior:'smooth'})}catch(er){fail(er)}
+ LN.busy=false;$('#lnGo').disabled=false;$('#lnMsg').textContent=''};
+$('#lnRes').addEventListener('input',e=>{const c=e.target.closest('.lnc');if(!c)return;const x=LN.res.items[+c.dataset.i],f=e.target.dataset.f;if(f&&f!=='_on')x[f]=e.target.value});
+$('#lnRes').addEventListener('change',e=>{const c=e.target.closest('.lnc');if(!c)return;const x=LN.res.items[+c.dataset.i];
+ if(e.target.dataset.f==='_on'){x._on=e.target.checked;renderLn()}
+ if(e.target.dataset.fj!==undefined){const j=+e.target.dataset.fj;x.files=e.target.checked?[...new Set([...x.files,j])]:x.files.filter(v=>v!==j)}});
+$('#lnRes').addEventListener('click',async e=>{
+ if(e.target.id==='lnReset'){LN.res=null;renderLn()}
+ if(e.target.id==='lnSave'){const items=LN.res.items.filter(x=>x._on).map(({action,id,kind,category,question,answer,keywords,files})=>({action,id,kind,category,question,answer,keywords,files}));if(!items.length)return;e.target.disabled=true;
+  try{const j=await api('/api/learn/save',{token:LN.res.token,items});applyRemote(j);LN={files:[],busy:false,res:null};$('#lnTxt').value='';renderLn();$('#lnRes').innerHTML=`<div class="banner" style="margin-top:12px"><p style="margin:0">✅ Đã lưu <b>${j.created}</b> mục mới${j.updated?`, cập nhật <b>${j.updated}</b> mục`:''}. Bot dùng được ngay. Bạn thử hỏi ở mục <b>Chat thử</b> để kiểm tra.</p></div>`;toast('Đã lưu')}catch(er){e.target.disabled=false;fail(er)}}});
+/* đính kèm tay vào một mục */
+function renderAtt(){$('#attList').innerHTML=ATT.images.map((im,i)=>`<span class="chip"><img data-iid="${esc(im.id||im)}" alt=""><span>Ảnh ${i+1}</span><button type="button" data-ai="${i}" aria-label="Bỏ ảnh">×</button></span>`).join('')+ATT.files.map((f,i)=>`<span class="chip">📎<span>${esc(f.name)}</span><button type="button" data-af="${i}" aria-label="Bỏ file">×</button></span>`).join('')||'<span class="hint">Chưa có.</span>';hydrate($('#attList'))}
+$('#attAdd').onclick=()=>$('#attFile').click();
+$('#attFile').onchange=async e=>{const l=[...e.target.files];e.target.value='';for(const f of l){try{toast('Đang tải '+f.name+'…');const p=await packFile(f);const r=await api('/api/kbfile',{name:p.name,data:p.data});r.kind==='image'?ATT.images.push(r.ref):ATT.files.push(r.ref);renderAtt()}catch(er){fail(er)}}toast('Nhớ bấm Lưu để giữ lại')};
+$('#attList').addEventListener('click',e=>{const a=e.target.closest('[data-ai]'),b=e.target.closest('[data-af]');if(a)ATT.images.splice(+a.dataset.ai,1);if(b)ATT.files.splice(+b.dataset.af,1);if(a||b)renderAtt()});
+/* chọn nhiều, bật/xóa hàng loạt */
+const bulk=async(op,extra)=>{const ids=[...SELS];if(!ids.length)return toast('Chưa chọn mục nào');if(live)applyRemote(await api('/api/data',{op,col:'kb',ids,...extra}));else{for(const id of ids){op==='delMany'?await del('kb',id):await put('kb',{...KB.find(k=>k.id===id),...extra})}}SELS.clear();renderList()};
+$('#selBtn').onclick=()=>{SELMODE=!SELMODE;SELS.clear();renderList()};$('#selX').onclick=()=>{SELMODE=false;SELS.clear();renderList()};
+$('#selAll').onclick=()=>{(renderList.rows||[]).forEach(x=>SELS.add(x.id));renderList()};$('#selNone').onclick=()=>{SELS.clear();renderList()};
+$('#list').addEventListener('change',e=>{const c=e.target.dataset.ck;if(c){e.target.checked?SELS.add(c):SELS.delete(c);$('#selN').textContent=SELS.size+' đã chọn'}});
+$('#selOn').onclick=()=>bulk('kbStatus',{status:'on'}).then(()=>toast('Đã bật')).catch(fail);$('#selDraft').onclick=()=>bulk('kbStatus',{status:'draft'}).then(()=>toast('Đã chuyển nháp')).catch(fail);
+$('#selDel').onclick=()=>{if(!SELS.size)return toast('Chưa chọn mục nào');if(confirm('Xóa '+SELS.size+' mục đã chọn? Không khôi phục lại được.'))bulk('delMany').then(()=>toast('Đã xóa')).catch(fail)};
+const drafts=()=>KB.filter(x=>inMode(x)&&x.status==='draft').map(x=>x.id);
+$('#dOn').onclick=async()=>{const ids=drafts();if(ids.length&&confirm('Bật '+ids.length+' mục nháp cho bot dùng?')){try{applyRemote(await api('/api/data',{op:'kbStatus',col:'kb',ids,status:'on'}));toast('Đã bật '+ids.length+' mục')}catch(er){fail(er)}}};
+$('#dDel').onclick=async()=>{const ids=drafts();if(ids.length&&confirm('Xóa '+ids.length+' mục nháp? Không khôi phục lại được.')){try{applyRemote(await api('/api/data',{op:'delMany',col:'kb',ids}));toast('Đã xóa '+ids.length+' mục nháp')}catch(er){fail(er)}}};
+$('#dView').onclick=()=>{$('#fSt').value='draft';renderList()};
 
 /* ---------- seed ---------- */
 let SEED=null;fetch('seed.json').then(r=>r.ok?r.json():null).then(j=>{SEED=j;if(j)$('#seedN').textContent=j.length;showSeed()}).catch(()=>{});
@@ -515,14 +595,14 @@ $('#v-exp').addEventListener('click',async e=>{const d=e.target.closest('[data-d
 const SAMPLES=['Cho tôi thông tin khóa tài chính bên CFC','Học phí bao nhiêu em?','Công ty có doanh thu mà tháng nào cũng thiếu tiền','Tôi là CEO thì học cấp nào?','Lịch khai giảng khi nào?','Chi phí dịch vụ tư vấn sao em?','Bên em có xuất hóa đơn không?'];
 $('#samples').innerHTML=SAMPLES.map(s=>`<button class="sm" data-s="${esc(s)}">${esc(s)}</button>`).join('');
 $('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){$('#msg').value=b.dataset.s;ask()}});
-function renderChat(){const c=$('#chat');c.innerHTML='';hist.forEach(h=>{const d=document.createElement('div');d.className='msg '+(h.role==='user'?'u':'a')+(h.miss?' miss':'');d.textContent=h.content;c.appendChild(d)});if(!hist.length)c.innerHTML='<div class="empty">Gõ một tin nhắn như khách hàng để bắt đầu.</div>';c.scrollTop=c.scrollHeight}
+function renderChat(){const c=$('#chat');c.innerHTML='';hist.forEach(h=>{const d=document.createElement('div');d.className='msg '+(h.role==='user'?'u':'a')+(h.miss?' miss':'');d.textContent=h.content;if(h.att){const a=document.createElement('div');a.className='hint';a.textContent='📎 Bot sẽ gửi kèm: '+h.att;d.appendChild(a)}c.appendChild(d)});if(!hist.length)c.innerHTML='<div class="empty">Gõ một tin nhắn như khách hàng để bắt đầu.</div>';c.scrollTop=c.scrollHeight}
 $('#reset').onclick=()=>{hist=[];renderChat()};$('#sendF').addEventListener('submit',e=>{e.preventDefault();ask()});
 async function ask(){const q=$('#msg').value.trim();if(!q||busy)return;
  if(!live){$('#testNote').textContent='Cần đăng nhập để chat thử.';return}
  busy=true;$('#msg').value='';hist.push({role:'user',content:q});const bot={role:'assistant',content:'…'};hist.push(bot);renderChat();
  const msgs=[];for(let i=0;i<hist.length-1;i++)msgs.push({role:hist[i].role,content:hist[i].content});
  try{const r=await api('/api/reply',{messages:msgs,test:true});
-  bot.miss=!!r.miss;bot.content=r.text||'(không có trả lời)';renderChat();
+  bot.miss=!!r.miss;bot.content=r.text||'(không có trả lời)';bot.att=[...(r.files||[]).map(f=>f.name),...((r.images||[]).length?[(r.images||[]).length+' ảnh']:[])].join(', ');renderChat();
   if(bot.miss){$('#testNote').textContent='Câu viền đỏ đã được thêm vào Cần xử lý.';refresh()}}
  catch(er){bot.content=er.status===501?'(Chưa bật chat thử: cần đặt ANTHROPIC_API_KEY trên Vercel)':er.status===429?'(Đang quá tải, thử lại sau ít phút)':'(Lỗi: '+(er&&er.message||'không gọi được')+')';renderChat()}busy=false}
 
