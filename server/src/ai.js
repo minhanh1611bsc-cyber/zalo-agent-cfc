@@ -65,7 +65,7 @@ export async function aiReply({ messages, test = false, customer = null }) {
 
   if (seeing || msgs.some(m => /^\[Người nhắn gửi /m.test(m.content))) system.push({ type: 'text', text: MEDIA_RULES });
   const r = await claude({ system, messages: apiMsgs, max_tokens: 4000 });
-  if (r.stop_reason === 'refusal') return { text: c.fallback || '', miss: true, lead: null, images: [], files: [] };
+  if (r.stop_reason === 'refusal') return { text: c.fallback || '', miss: true, lead: null, images: [], files: [], notify: null };
   const out = parseReply(textOf(r));
   const lastQ = msgs.at(-1).content || '(ảnh/file)';
   if (out.miss) { const id = uid(); d.gaps[id] = { id, q: lastQ.slice(0, 500), src: test ? 'Chat thử' : 'Zalo' + (customer?.name ? ' – ' + customer.name : ''), at: Date.now() }; save(); }

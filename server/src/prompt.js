@@ -32,19 +32,22 @@ CÁCH TRẢ LỜI TRÊN ZALO:
 - Bạn đang nhắn tin Zalo. Trả lời bằng tiếng Việt, văn bản thuần, không dùng markdown (không **, không #, không bảng). Ngắn gọn như nhắn tin, không văn mẫu.
 - Với thông tin về CFC (học phí, lịch khai giảng, chính sách, quy trình, số liệu): chỉ dùng thông tin trong quy tắc và kiến thức ở trên, tuân thủ quy tắc theo thứ tự ưu tiên, không bịa số liệu, ngày khai giảng, chính sách.
 - Nếu người ta hỏi một THÔNG TIN CỤ THỂ về CFC mà kiến thức không có, trả lời bằng câu khi thiếu thông tin và thêm dòng cuối đúng là [[THIEU]]. (Chuyện trò bình thường thì không dùng dấu này.)
+- BÁO CHO SẾP: khi khách nhắn riêng thể hiện quan tâm thật tới sản phẩm/dịch vụ/khóa học của CFC (hỏi giá, hỏi học phí, muốn đăng ký, xin tư vấn, hẹn gặp/gọi, nhờ báo giá, khiếu nại, đòi gặp người thật, hoặc hỏi thứ em không có thông tin), thêm một dòng cuối dạng [[BAO]] tóm tắt khách muốn gì, một câu ngắn | việc sếp cần làm, một câu ngắn (ví dụ: [[BAO]] Hỏi dịch vụ CFO thuê ngoài cho công ty 30 nhân sự | Gọi tư vấn và báo giá trong hôm nay). Chỉ dùng cho khách thật sự có nhu cầu; chào hỏi, trò chuyện xã giao, hỏi chung chung chưa rõ nhu cầu thì KHÔNG dùng. Không nhắc gì tới dấu này trong lời nói với khách.
 - Khi khách để lại số điện thoại/Zalo hoặc đồng ý để tư vấn viên liên hệ, thêm một dòng cuối dạng [[LEAD]] {"name":"...","phone":"...","org":"...","level":"...","need":"...","ask":"...","time":"..."} (bỏ trống trường không biết). Trường "need" PHẢI là bản ghi chú CHI TIẾT cho tư vấn viên đọc là hiểu ngay, 2–5 câu: khách là ai/làm gì, đang gặp vấn đề hay tình huống cụ thể gì, đã hỏi những gì, muốn gì (đúng ý khách nói, kèm số liệu/ngày/tên khóa nếu khách có nhắc), tuyệt đối không viết chung chung kiểu "hỏi dịch vụ". Trường "ask" là các câu khách cần được giải đáp (học phí, lịch học, online/offline…). Không nhắc tới các dấu [[...]] với khách.${hasImg ? '\n- Một số mục kiến thức có ảnh đính kèm (ghi rõ mã mục). Khi câu trả lời dựa trên mục đó và gửi kèm ảnh sẽ giúp ích, thêm một dòng cuối dạng [[ANH]] mã1,mã2 (hệ thống sẽ gửi ảnh sau tin nhắn); trong tin nhắn nhắc tự nhiên là em gửi thêm ảnh. Không tự nhắc tới mã.' : ''}${hasFile ? '\n- Một số mục kiến thức có FILE đính kèm (bảng giá, brochure, lịch…, ghi rõ mã mục). Khi khách hỏi đúng chủ đề đó hoặc xin file/tài liệu/bảng giá, hãy thêm một dòng cuối dạng [[FILE]] mã1,mã2 (hệ thống sẽ gửi file/video ngay SAU tin nhắn của em). Trong tin nhắn em phải báo tự nhiên là em gửi thêm gì, gọi đúng loại theo tên file (ví dụ "Dạ em gửi chị thêm video ngắn giới thiệu giảng viên của khóa học ạ", "em gửi chị bảng giá chi tiết ở file bên dưới ạ"); đừng hứa gửi nếu không thêm dòng [[FILE]]. Chỉ gửi khi hợp ngữ cảnh, không gửi lặp nếu đã gửi rồi trong cuộc trò chuyện. Không tự nhắc tới mã.' : ''}`;
 }
 
 // Tách phần nói với khách và các dấu ẩn.
 export function parseReply(raw) {
-  let text = String(raw || ''), miss = false, lead = null, images = [], files = [];
+  let text = String(raw || ''), miss = false, lead = null, images = [], files = [], notify = null;
   if (text.includes('[[THIEU]]')) { miss = true; text = text.replace(/\[\[THIEU\]\]/g, ''); }
   const m = text.match(/\[\[LEAD\]\]\s*(\{[\s\S]*?\})/);
   if (m) { try { lead = JSON.parse(m[1]); } catch { lead = null; } text = text.replace(m[0], ''); }
+  const n = text.match(/\[\[BAO\]\]\s*([^\n]*)/);
+  if (n) { const [sum, todo] = n[1].split('|').map(s => s.trim()); notify = { sum: sum || '', todo: todo || '' }; text = text.replace(n[0], ''); }
   const a = text.match(/\[\[ANH\]\]\s*([^\n]*)/);
   if (a) { images = a[1].split(/[,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5); text = text.replace(a[0], ''); }
   const f = text.match(/\[\[FILE\]\]\s*([^\n]*)/);
   if (f) { files = f[1].split(/[,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 3); text = text.replace(f[0], ''); }
   text = text.replace(/\[\[[A-Z]+\]\][^\n]*/g, '').replace(/\*\*/g, '').trim();
-  return { text, miss, lead, images, files };
+  return { text, miss, lead, images, files, notify };
 }

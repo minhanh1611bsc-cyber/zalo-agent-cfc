@@ -11,7 +11,7 @@ export const DEF = {
 };
 export const OPS = {
   // khách nhắn riêng
-  botOn: 'on', pauseH: '2',
+  botOn: 'on', pauseH: '2', notifyOwner: 'on',
   // trong nhóm: trả lời khi được tag (bật/tắt từng nhóm ở tab Nhóm Zalo)
   groupReply: 'on',
   // đăng bài

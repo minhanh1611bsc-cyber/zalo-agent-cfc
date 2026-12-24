@@ -146,6 +146,28 @@ function logLead(id, t, said, bot) {
   L.chat.push({ r: 'k', t: cut(said), at }, { r: 'b', t: cut(bot), at });
   L.chat = L.chat.slice(-80); save();
 }
+// Báo cho sếp (người đầu tiên trong danh sách admin) qua Zalo khi có khách quan tâm; mỗi khách tối đa 1 tin / 20 phút, trừ khi vừa có thêm số điện thoại.
+const NOTIFIED = new Map();
+async function notifyOwner(threadId, t, said, r) {
+  const c = cfg(); if (c.notifyOwner === 'off' || isAdmin(threadId)) return;
+  const boss = String((c.adminIds || [])[0] || ''); if (!boss || boss === String(threadId)) return;
+  const L = D().leads['z' + threadId], phone = L?.phone || r.lead?.phone || '';
+  if (!r.notify && !r.lead && !r.miss) return;
+  const prev = NOTIFIED.get(threadId) || { at: 0, phone: '' };
+  const newPhone = phone && phone !== prev.phone;
+  if (Date.now() - prev.at < 20 * 60e3 && !newPhone) return;
+  NOTIFIED.set(threadId, { at: Date.now(), phone: phone || prev.phone });
+  const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
+  const who = t.name || L?.name || 'Khách Zalo';
+  const lines = [`🔔 Khách quan tâm CFC: ${who}${phone ? ' · ' + phone : ''}`, `💬 Khách nhắn: "${clip(said, 220)}"`];
+  const need = r.notify?.sum || clip(L?.need, 200);
+  if (need) lines.push(`🎯 Khách muốn: ${need}`);
+  const todo = r.notify?.todo || (r.miss ? 'Em chưa có thông tin để trả lời, sếp trả lời giúp em' : phone ? 'Gọi/nhắn tư vấn cho khách' : '');
+  if (todo) lines.push(`✅ Cần sếp: ${todo}`);
+  lines.push(`🤖 Em đã trả lời: "${clip(r.text, 160)}"`, '(Chi tiết ở mục Khách hàng tiềm năng trong app)');
+  try { await sendText(boss, lines.join('\n'), ThreadType.User); log('Đã báo sếp về khách', who); }
+  catch (e) { log('Không báo được cho sếp:', e.message); event('loi', 'Không nhắn báo khách cho sếp được: ' + e.message); }
+}
 async function answer(threadId) {
   const t = T(threadId); if (!t.pending.length) return;
   const said = t.pending.join('\n');
@@ -158,6 +180,7 @@ async function answer(threadId) {
     t.hist.push({ role: 'assistant', content: r.text });
     logLead(threadId, t, said, r.text);
     await send(threadId, r.text);
+    notifyOwner(threadId, t, said, r).catch(() => {});
     if (r.images?.length) await sendKbImages(threadId, ThreadType.User, r.images);
     if (r.files?.length) await sendKbFiles(threadId, ThreadType.User, r.files);
     log('→', t.name || threadId, r.miss ? '(thiếu thông tin)' : '', r.text.slice(0, 80).replace(/\n/g, ' '));
